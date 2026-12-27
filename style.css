@@ -7,9 +7,6 @@ section { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 #backdrop { position: absolute; left: -60px; top: -34px; width: 2040px; height: 1148px; opacity: .55; }
 #shade { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: linear-gradient(rgba(15, 13, 30, .55), rgba(15, 13, 30, .88)); }
 
-i { display: inline-block; width: 22px; height: 22px; border-radius: 11px; margin-right: 14px; vertical-align: -2px; }
-.red { background: #e5484d; } .green { background: #3fb950; } .yellow { background: #e8b931; } .blue { background: #3b82f6; }
-
 /* Server address */
 #connect { padding-top: 360px; text-align: center; font-size: 34px; color: #cfcbe4; }
 #connect h1 { font-size: 72px; color: #fff; margin-bottom: 28px; }
@@ -21,7 +18,10 @@ button { margin-left: 16px; background: #ffd166; color: #1c1830; font-weight: bo
 input:focus, button:focus { border-color: #fff; }
 
 /* Songs */
-#library header { position: absolute; left: 90px; top: 56px; width: 1740px; }
+#library header { position: absolute; left: 90px; top: 56px; width: 1180px; }
+#menu { position: absolute; right: 90px; top: 72px; display: flex; }
+.action { margin-left: 24px; padding: 18px 32px; border-radius: 14px; background: rgba(255, 255, 255, .14); font-size: 32px; line-height: 40px; }
+.action.focus { background: #fff; color: #1c1830; }
 #library h1, #library header p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #library h1 { font-size: 64px; line-height: 80px; }
 #library header p { font-size: 36px; line-height: 48px; color: #d8d4ec; }
@@ -36,6 +36,7 @@ input:focus, button:focus { border-color: #fff; }
 .card.focus { transform: scale(1.07); box-shadow: 0 0 0 7px #fff; z-index: 1; }
 #library footer { position: absolute; left: 90px; bottom: 32px; font-size: 28px; color: #d8d4ec; }
 #library footer span { margin-right: 56px; }
+footer b { margin-right: 10px; color: #fff; }
 
 /* Player */
 #player header { position: absolute; left: 90px; top: 56px; width: 1740px; }
@@ -52,7 +53,7 @@ input:focus, button:focus { border-color: #fff; }
 #status { position: absolute; left: 90px; top: 470px; width: 1740px; text-align: center; font-size: 48px; line-height: 70px; white-space: pre-line; }
 #player footer { position: absolute; left: 90px; bottom: 48px; width: 1740px; font-size: 28px; color: #d8d4ec; }
 #controls { margin-bottom: 26px; transition: opacity .4s; }
-#controls span { margin-right: 56px; }
+#controls > span { margin-right: 56px; }
 #player.quiet #controls { opacity: 0; }
 #bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
 #played { width: 100%; height: 8px; background: #ffd166; transform: scaleX(0); transform-origin: left; }

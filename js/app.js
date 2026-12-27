@@ -5,11 +5,12 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, HOLD_MS = 600;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], queue = [], cards = [], focus = 0, signature = "";
-  var nextTimer = null, toastTimer = null;
+  var nextTimer = null, toastTimer = null, holdTimer = null;
+  var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
   function show(name) {
     screen = name;
@@ -177,6 +178,7 @@
 
   function setFocus(index, still) {
     if (!cards[index]) return;
+    setMenu(-1);
     if (cards[focus]) cards[focus].card.classList.remove("focus");
     focus = index;
     var item = cards[index];
@@ -187,6 +189,14 @@
     if (!still) $("grid").style.transform = "translateY(" + -Math.max(0, Math.floor(index / COLUMNS) - 1) * STEP + "px)";
     backdrop(item);
   }
+
+  function setMenu(index) {
+    menu = index;
+    Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, i) { action.classList.toggle("focus", i === index); });
+    if (cards[focus]) cards[focus].card.classList.toggle("focus", index < 0);
+  }
+
+  function runMenu() { if (menu === 0) toggleRemote(); else showSetup(); }
 
   function backdrop(item) {
     var canvas = $("backdrop"), paint = canvas.getContext("2d");
@@ -316,12 +326,24 @@
 
   function libraryKeys(code, event) {
     var column = focus % COLUMNS;
+    if (menu >= 0) {
+      if (code === KEY.LEFT) setMenu(0);
+      if (code === KEY.RIGHT) setMenu(1);
+      if (code === KEY.DOWN) setFocus(focus);
+      if (code === KEY.OK && !event.repeat) runMenu();
+      return;
+    }
     if (code === KEY.LEFT && column) setFocus(focus - 1);
     if (code === KEY.RIGHT && column < COLUMNS - 1) setFocus(focus + 1);
-    if (code === KEY.UP) setFocus(focus - COLUMNS);
+    if (code === KEY.UP) { if (focus < COLUMNS) setMenu(0); else setFocus(focus - COLUMNS); }
     // Down on the row above a short last row goes to its last song.
     if (code === KEY.DOWN) setFocus(Math.floor(focus / COLUMNS) < Math.floor((cards.length - 1) / COLUMNS) ? Math.min(focus + COLUMNS, cards.length - 1) : focus);
-    if ((code === KEY.OK || code === KEY.PLAY) && !event.repeat) select();
+    if (code === KEY.PLAY) select();
+    // OK plays when it is released, because holding it adds the song to the queue.
+    if (code === KEY.OK && !event.repeat) {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () { holdTimer = null; addToQueue(); }, HOLD_MS);
+    }
     if (code === KEY.GREEN && !event.repeat) addToQueue();
     if (code === KEY.YELLOW) showSetup();
   }
@@ -359,7 +381,19 @@
     if (screen === "connect") return setupKeys(code, event);
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
     event.preventDefault();
+    if (!$("remote").hidden) { if (code === KEY.OK && !event.repeat) toggleRemote(); return; }
     if (screen === "library") libraryKeys(code, event); else playerKeys(code, event);
+  });
+
+  document.addEventListener("keyup", function (event) {
+    if (event.keyCode !== KEY.OK || !holdTimer) return;
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    if (screen === "library" && $("remote").hidden) select();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, index) {
+    action.addEventListener("click", function () { setMenu(index); runMenu(); });
   });
 
   $("setup").addEventListener("submit", function (event) {

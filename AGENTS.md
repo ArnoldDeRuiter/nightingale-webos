@@ -14,7 +14,8 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/phones.js` and `phone-mic/`: phones as microphone; `js/covers.js`: missing covers
 - `phone-app/`: the same microphone as an Android app, plain Java without Gradle or libraries. `Pitch.java` is
   `js/pitch.js` in Java: change both. It talks plain http to phone-mic. Sound cannot be fed into the emulator's
-  microphone here (it crashes): test with a build that makes up the samples in `Microphone.listen`.
+  microphone here (it crashes). A release builds and signs the apk with the secrets `ANDROID_KEYSTORE_B64` and
+  `ANDROID_KEYSTORE_PASSWORD`; the key's backup is in unraid-playbook, `docs/android-signing-key.md`. Test with a build that makes up the samples in `Microphone.listen`.
 - `js/backdrop.js`: backgrounds
 - `js/app.js`: server address, song grid, queue, keys
 

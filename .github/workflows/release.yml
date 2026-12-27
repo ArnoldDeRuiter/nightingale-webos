@@ -94,3 +94,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$TAG" ./*.ipk repo.json --repo "${{ github.repository }}" --clobber
+
+  # The Android app that makes a phone the microphone. Its own job, so the signing key stays away from the rest.
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Install the Android build tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)"
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+
+      # Always the same key: Android refuses an update that is signed with another one.
+      - name: Build and sign the apk
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          KEYSTORE: ${{ runner.temp }}/app.jks
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$KEYSTORE" "${KEYSTORE%.jks}.pass"' EXIT
+          base64 -d <<< "$KEYSTORE_B64" > "$KEYSTORE"
+          printf '%s\n' "$KEYSTORE_PASSWORD" > "${KEYSTORE%.jks}.pass"
+          phone-app/build.sh "${TAG#v}"
+
+      - name: Upload the apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" phone-app/nightingale-mic.apk --repo "${{ github.repository }}" --clobber

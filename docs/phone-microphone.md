@@ -35,7 +35,7 @@ Two phones can sing at the same time.
 For the phones in the house: no certificate warning, no browser, and it remembers your name.
 Android 8 or newer.
 
-1. Install `nightingale-mic.apk`. Android asks once if you allow apps from this source.
+1. Install [nightingale-mic.apk](https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/nightingale-mic.apk). Android asks once if you allow apps from this source.
 2. Type your name and the address that the TV shows under **Sing with your phone**, like
    `192.168.1.10`. Without a port it uses 64451.
 3. Press **Sing** and allow the microphone.

@@ -26,7 +26,7 @@ a[data-on=""], .on a { display: none; }
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var COLORS = ["#ffd166", "#6fd3ff"], NAMES = ["yellow", "blue"], EVERY_MS = 50;
+  var COLORS = ["#ffd166", "#6fd3ff", "#8fe388", "#ff9be0"], NAMES = ["yellow", "blue", "green", "pink"], EVERY_MS = 50;
   var id = Math.random().toString(36).slice(2) + Date.now().toString(36);
   var stream = null, context = null, analyser = null, samples = null, small = new Float32Array(1024);
   var timer = null, busy = false, lock = null, missed = 0;
@@ -88,7 +88,7 @@ a[data-on=""], .on a { display: none; }
     }
     document.body.style.setProperty("--ring", Math.min(36, Math.round(Math.sqrt(energy / 1024) * 260)) + "px");
     busy = true;
-    fetch("sing", { method: "POST", body: JSON.stringify({ id: id, name: $("name").value.trim(), note: Pitch.detect(small, 0, 1024, context.sampleRate / 4) }) }).then(function (response) {
+    fetch("sing", { method: "POST", body: JSON.stringify({ id: id, colours: COLORS.length, name: $("name").value.trim(), note: Pitch.detect(small, 0, 1024, context.sampleRate / 4) }) }).then(function (response) {
       return response.json().then(function (state) {
         busy = false;
         if (!timer) return;

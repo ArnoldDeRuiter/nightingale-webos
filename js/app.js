@@ -420,7 +420,7 @@
   function render() {
     var items = songs.filter(matches).map(function (song) { return { song: song }; });
     if (queue.length && !filter) items.unshift({ queue: true });
-    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), coverOf(s), s.key_offset]; }), queue.length, queue[0] && queue[0].id]);
+    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), coverOf(s), s.key_offset, s.tempo]; }), queue.length, queue[0] && queue[0].id]);
     if (now === signature) return;
     signature = now;
     var was = cards[focus];
@@ -574,14 +574,14 @@
 
   // ---- Playing
 
-  function play(song, key, singer) {
+  function play(song, key, singer, tempo) {
     clearInterval(nextTimer);
     onStage = singer || "";
     $("remote").hidden = true;
     awake();
     show("player");
     cards.forEach(function (item) { if (item.song && item.song.file_hash === song.file_hash) backdrop(item); });
-    Player.play(song, key);
+    Player.play(song, key, tempo);
     if (onStage) $("song-artist").textContent += " · " + onStage;
   }
 
@@ -589,12 +589,12 @@
     clearInterval(nextTimer);
     var entry = queue[0], last = Player.song(), singer = entry && singerOf(entry);
     if (!entry) return leave();
-    if (last) songs.forEach(function (song) { if (song.file_hash === last.file_hash) song.key_offset = last.key_offset; });
+    if (last) songs.forEach(function (song) { if (song.file_hash === last.file_hash) { song.key_offset = last.key_offset; song.tempo = last.tempo; } });
     // Off the queue first, so that a song that fails cannot block the next one.
     Api.command("remove_playback_queue_entry", { id: entry.id }).then(function (entries) {
       queue = entries;
       // The list knows the key the song has now, the queue the one that was asked for.
-      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, key === undefined ? entry.keyOffset : key, singer);
+      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, key === undefined ? entry.keyOffset : key, singer, entry.tempo);
     }).catch(function (error) { toast(error.message); });
   }
 
@@ -655,12 +655,12 @@
       order = order.filter(function (line) { var key = plain(line.text), first = !said[key]; said[key] = true; return first; });
       if (order.length < 4) return;
       var part = element("div", $("report"), "", "singer");
-      part.style.color = result.color === "Blue" ? "#6fd3ff" : "#ffd166";
+      part.style.color = result.tone;
       element("h3", part, (result.name ? result.name + " · " : "") + Math.round(result.score / 10));
       var bars = element("div", part, "", "bars");
       sung.forEach(function (line) {
         var bar = element("i", bars, "", line.score === null ? "skipped" : line.score < 0.6 ? "weak" : "");
-        if (line.score !== null) bar.style.height = Math.round(8 + 102 * line.score) + "px";
+        if (line.score !== null) bar.style.height = Math.round(7 + 93 * line.score) + "%";
       });
       function row(label, line) {
         var words = element("p", part);
@@ -670,6 +670,7 @@
       row("Best line", order[0]);
       order.slice(-2).reverse().forEach(function (line) { if (line.score < 0.8) row("To practise", line); });
     });
+    $("report").classList.toggle("many", $("report").children.length > 2);
     $("report").hidden = !$("report").children.length;
     return !$("report").hidden;
   }
@@ -833,7 +834,7 @@
   function showCheck() {
     closeSheet();
     checking = { state: "ready" };
-    Singer.open(Player.audio(), Player.singers() === "1" ? 1 : 2);
+    Singer.open(Player.audio(), Player.count());
     Player.audio().resume();
     $("check-text").textContent = "Hold the microphone or phone close to the speaker. On a phone, press Sing first.\nThen press OK: you hear a short tune.";
     $("check").hidden = false;
@@ -1001,6 +1002,19 @@
     return { label: function () { return "Singers: " + (Player.singers() === "turns" ? "2, taking turns" : Player.singers()); }, stay: true, run: Player.toggleSingers };
   }
 
+  // In steps of a tenth, as the server makes them. Nothing changes before the last button.
+  function tempoItem(song, done) {
+    var name = function (tempo) { return tempo === 1 ? "normal" : Math.round(tempo * 100) + "%"; }, now = song.tempo || 1;
+    var step = function (by) { return function () { now = Math.max(0.7, Math.min(1.3, Math.round(now * 10 + by) / 10)); }; };
+    return { label: function () { return "Tempo: " + name(song.tempo || 1); }, run: function () {
+      openSheet([
+        { label: text("Slower"), stay: true, run: step(-1) },
+        { label: text("Faster"), stay: true, run: step(1) },
+        { label: function () { return "Use tempo: " + name(now); }, run: function () { done(now); } }
+      ]);
+    } };
+  }
+
   var KEY_STEPS = Range.MAX;
 
   function keyName(steps) { return steps ? Math.abs(steps) + (steps < 0 ? " lower" : " higher") : "original"; }
@@ -1040,8 +1054,17 @@
 
   function changeKey(song, steps) {
     if (steps !== song.key_offset) toast("Changing the key…");
-    Api.setKey(song, steps).then(function () {
-      toast(song.title + ", key: " + keyName(steps));
+    changed(song, Api.setKey(song, steps), "key: " + keyName(steps));
+  }
+
+  function changeTempo(song, tempo) {
+    if (tempo !== (song.tempo || 1)) toast("Changing the tempo…");
+    changed(song, Api.setTempo(song, tempo), "tempo: " + Math.round(tempo * 100) + "%");
+  }
+
+  function changed(song, work, result) {
+    work.then(function () {
+      toast(song.title + ", " + result);
       refresh();
       if (screen === "library" && !sheet && cards[focus] && cards[focus].song && cards[focus].song.file_hash === song.file_hash) songSheet();
     }).catch(function (error) { toast(error.message); });
@@ -1056,7 +1079,7 @@
       if (item.song.held || state && !state.Failed) return toast(progress(item.song));
       return openSheet([{ label: text("Prepare this song"), run: prepare }]);
     }
-    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); })]);
+    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); }), tempoItem(item.song, function (tempo) { changeTempo(item.song, tempo); })]);
   }
 
   function speedName() { return { 1: "normal", 0.85: "slower", 0.7: "slowest" }[Player.speed()]; }
@@ -1081,7 +1104,7 @@
       { label: text("From the start"), run: function () { Player.seek(0); Player.resume(); } }
     ];
     if (Player.canPractise()) items.splice(1, 0, { label: text("Practise this line"), run: function () { Player.practise(); toast("Practising: this does not count for the score"); } });
-    items.push(singersItem(), keyItem(Player.song(), Player.changeKey));
+    items.push(singersItem(), keyItem(Player.song(), Player.changeKey), tempoItem(Player.song(), Player.changeTempo));
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
     if (Phones.address()) items.push({ label: text("Sing with your phone"), stay: true, run: showPhoneMic });

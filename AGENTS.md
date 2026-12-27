@@ -14,6 +14,8 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/notes.js`: cleans the notes `js/pitch.js` found, for the lane, the score and the key. Measured on 9 songs
   (2026-12-28): 0 to 21% of the note time had no words, notes 20 dB under the usual one were at most 2.5%, and 184 of 220
   lone jumps were the right note in the wrong octave. Notes of instruments during the words stay in
+- `js/film.js`: video as background, and a video song's own picture kept in step with the sound; `js/backdrop.js` decides
+  what shows. `ensure_playable_source_video` gives the path of a playable version
 - `js/turns.js`: which lines are for which singer. Nightingale's lyrics have no singer in them (checked 2026-12-27)
 - `js/range.js`: learns each singer's range (`localStorage` `ranges`) and suggests a key, from how long a song stays
   on each note (`songs`). `heard` in `js/singer.js` keeps the notes tried and hit in the singer's own octave
@@ -95,6 +97,15 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - Key: always through `Api.setKey`. Nightingale 1.5.0 makes a new key from the one in use
   but with the distance from the original, so -2 and then -3 sounds like -5, and it keeps
   that file. `setKey` goes back to the original first.
+- Tempo: `Api.setTempo`, in steps of 0.1 because the server rounds to that. The server's lyrics and sound then have the new
+  times, and so has everything in the app; only the video of a song keeps the original ones. `retime` in `js/singer.js`
+  moves the notes. Tried on the real server (2026-12-28): 10 seconds for a new tempo, 17 with a new key on top.
+- Video lies on its own layer on webOS, so never fade it with `opacity`: `#veil` on top darkens it. One `<video>` only.
+- 0.9.0 (tempo, video, three and four singers) was only tested in Chrome (2026-12-28), video songs with a made-up one:
+  there are none in the library. To see on the TV: does a clip play behind the lyrics while Web Audio plays, is
+  `object-fit: cover` kept, and does a video song stay in step.
+- phone-mic gives the places 2 and 3 only to phones that send `colours: 4`: the Android app from before 0.9.0 has two
+  colours and would crash there.
 - Phone microphone: `phone-mic/server.js` answers http and https on one port. The TV uses
   http (it refuses our own certificate), phones need https for the microphone. Notes go
   by POST and server-sent events, not WebSocket, so that a phone only has to accept the

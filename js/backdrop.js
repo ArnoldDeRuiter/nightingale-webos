@@ -1,20 +1,29 @@
-// The moving background. "Lights" is CSS; the others are drawn at half size, following the music.
+// The moving background. "Lights" is CSS, videos come from js/film.js; the others are drawn at half size, following the music.
 var Backdrop = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var W = 960, H = 540;
   var STYLES = [
     { key: "lights", label: "Lights" }, { key: "equalizer", label: "Equalizer" }, { key: "waves", label: "Waves" },
     { key: "stars", label: "Stars" }, { key: "rings", label: "Rings" }, { key: "black", label: "Black" }
-  ];
+  ].concat(Film.SUBJECTS.map(function (subject) { return { key: "video-" + subject, label: "Video: " + subject, subject: subject }; }));
+  var OWN = { key: "song-video", label: "Video of the song" };
+  var ownPath = null, useOwn = false;    // of the song that plays now, when it is a video file
   var style = "lights", on = false;
   var colors = ["#8a6a1c", "#3a3260", "#5b4a86"];
   var analyser = null, bins = null, bass = 0, middle = 0, treble = 0, average = 0;
   var stars = [], rings = [], phase = 0, last = 0, beatAt = 0, bars = [];
 
+  function styles() { return ownPath ? [OWN].concat(STYLES) : STYLES; }
+  function current() { return useOwn ? OWN : STYLES.filter(function (s) { return s.key === style; })[0]; }
+
   function show() {
-    var lights = style === "lights" || (!on && style !== "black");
+    var now = current(), film = on && (useOwn || now.subject);
+    if (film) Film.play(now.subject, ownPath); else Film.stop();
+    var seen = film && Film.shown(), lights = !seen && (film || now.key === "lights" || (!on && now.key !== "black"));
+    $("film").classList.toggle("on", !!seen);
+    $("veil").hidden = !seen;
     $("glow").hidden = !lights;
-    $("visual").hidden = lights || style === "black";
+    $("visual").hidden = lights || seen || now.key === "black";
     $("visual").style.opacity = style === "stars" || style === "rings" ? 0.95 : 0.5;
   }
 
@@ -24,6 +33,8 @@ var Backdrop = (function () {
   }
 
   function select(key) {
+    useOwn = key === OWN.key && !!ownPath;
+    if (useOwn) return show();
     if (!STYLES.some(function (s) { return s.key === key; })) return;
     style = key;
     localStorage.setItem("background", key);
@@ -110,7 +121,7 @@ var Backdrop = (function () {
 
   // Called for every frame of a song.
   function draw() {
-    if (!analyser || !draws[style]) return;
+    if (!analyser || useOwn || !draws[style]) return;
     var now = performance.now(), step = Math.min(0.1, (now - last) / 1000);
     last = now;
     phase += step;
@@ -124,15 +135,29 @@ var Backdrop = (function () {
     draws[style](paint, step, now);
   }
 
+  Film.listen(show, function (own) {
+    if (own) setSong(null);
+    Player.hooks.failed(own ? "This TV cannot show the video of this song" : "No video to show for this background");
+  });
+
+  // The video of the song that starts, or nothing. It goes first, until another background is chosen.
+  function setSong(path) {
+    if (path === ownPath) return;
+    ownPath = path;
+    useOwn = !!path;
+    show();
+  }
+
   select(localStorage.getItem("background") || style);
 
   return {
-    styles: STYLES, select: select, setColors: setColors, connect: connect, draw: draw,
-    current: function () { return style; },
-    label: function () { return STYLES.filter(function (s) { return s.key === style; })[0].label; },
+    styles: function () { return styles().map(function (s) { return { key: s.key, label: s.label }; }); },
+    select: select, setColors: setColors, setSong: setSong, connect: connect, draw: draw,
+    current: function () { return current().key; },
+    label: function () { return current().label; },
     next: function () {
-      var i = STYLES.map(function (s) { return s.key; }).indexOf(style);
-      select(STYLES[(i + 1) % STYLES.length].key);
+      var all = styles(), i = all.indexOf(current());
+      select(all[(i + 1) % all.length].key);
     },
     // The songs screen has no music to follow, so it always gets the lights.
     playing: function (value) { on = value; show(); }

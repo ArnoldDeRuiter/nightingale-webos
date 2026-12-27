@@ -9,7 +9,9 @@ var Singer = (function () {
   try { delays = JSON.parse(localStorage.getItem("delays")) || {}; } catch (e) {}
   var WIDTH = 1740, HEIGHT = 250, MARGIN = 26;
   var notes = [], middle = 60, span = 14, first = 0;
-  var COLORS = [["#ffd166", "#ff7a6b"], ["#6fd3ff", "rgba(111, 211, 255, .45)"]];   // on the note, and off it
+  var COLORS = [["#ffd166", "#ff7a6b"], ["#6fd3ff", "rgba(111, 211, 255, .45)"],   // on the note, and off it
+    ["#8fe388", "rgba(143, 227, 136, .45)"], ["#ff9be0", "rgba(255, 155, 224, .45)"]];
+  var NAMES = ["Yellow", "Blue", "Green", "Pink"];
   var streams = [], inputs = [], small = new Float32Array(1024);
   var wanted = 1, attempt = 0, opening = false, context = null;
   var singers = [], passed = [], last = 0, counting = true;
@@ -18,7 +20,7 @@ var Singer = (function () {
   function reset() {
     notes = []; passed = []; last = first = 0; counting = true;
     lines = []; places = owners = null;
-    singers = [0, 1].map(function () { return { trail: [], earned: [], heard: {} }; });
+    singers = COLORS.map(function () { return { trail: [], earned: [], heard: {} }; });
     $("score").textContent = "";
     $("lane").getContext("2d").clearRect(0, 0, WIDTH, HEIGHT);
   }
@@ -48,6 +50,16 @@ var Singer = (function () {
     setNotes(notes.map(function (n) { return { start: n.start, end: n.end, note: n.note + steps }; }));
   }
 
+  // The song became this much longer: what was sung so far still counts.
+  function retime(longer) {
+    var times = function (list) { return list.map(function (seconds) { return seconds * longer; }); };
+    setNotes(notes.map(function (n) { return { start: n.start * longer, end: n.end * longer, note: n.note }; }));
+    passed = times(passed);
+    last *= longer;
+    first = 0;
+    singers.forEach(function (singer) { singer.earned = times(singer.earned); singer.trail = []; });
+  }
+
   // Puts a note in the octave nearest to another one: men and women sing the same song an octave apart.
   function near(note, target) { return note - 12 * Math.round((note - target) / 12); }
 
@@ -67,16 +79,16 @@ var Singer = (function () {
 
   function remoteText() { return { failed: "remote does not work", asleep: "remote asleep" }[Remote.state()] || "remote"; }
 
-  // Who sings in place 0 and 1: a phone goes first, then the remote control, then the TV's own microphones. A phone replaces the only one.
+  // Who sings in every place: phones first, then the remote control, then the TV's own microphones, until there are enough.
   function voices() {
-    var phones = Phones.names().length, own = inputs.map(function (input) {
+    var own = inputs.map(function (input) {
       return { latency: delays.tv || LATENCY, key: "tv", label: "Microphone", note: function () { return listen(input); } };
     });
     if (Remote.enabled() && Remote.state() !== "failed") own.unshift({ latency: delays.remote || REMOTE_LATENCY, key: "remote", label: "Remote", note: Remote.note });
-    return [0, 1].map(function (place) {
+    own.length = Math.min(own.length, Math.max(0, wanted - Phones.names().length));
+    return COLORS.map(function (color, place) {
       var name = Phones.name(place), key = "phone:" + name;
       if (name) return { latency: delays[key] || delays.phone || PHONE_LATENCY, key: key, name: name, label: name, note: function () { return Phones.note(place); } };
-      if (phones && (wanted === 1 || phones === 2)) return null;
       return own.shift() || null;
     });
   }
@@ -98,18 +110,20 @@ var Singer = (function () {
 
   function release(list) { list.forEach(function (stream) { stream.getTracks().forEach(function (track) { track.stop(); }); }); }
 
-  // Two microphones, or one box with a microphone on its left and one on its right channel.
+  // A microphone each, or one box with a microphone on every channel.
   // Devices only show their names and ids after the first one was opened.
-  function captureTwo(one) {
+  function captureMore(one) {
     return navigator.mediaDevices.enumerateDevices().then(function (devices) {
       var ids = devices.filter(function (device) {
         return device.kind === "audioinput" && device.deviceId && device.deviceId !== "default" && device.deviceId !== "communications";
       }).map(function (device) { return device.deviceId; });
       release([one]);
-      if (ids.length < 2) return capture({ channelCount: 2 }).then(function (stream) { return [stream]; });
-      return capture({ deviceId: { exact: ids[0] } }).then(function (left) {
-        return capture({ deviceId: { exact: ids[1] } }).then(function (right) { return [left, right]; }, function (error) { release([left]); throw error; });
-      });
+      if (ids.length < 2) return capture({ channelCount: wanted }).then(function (stream) { return [stream]; });
+      return ids.slice(0, wanted).reduce(function (before, id) {
+        return before.then(function (list) {
+          return capture({ deviceId: { exact: id } }).then(function (stream) { return list.concat(stream); }, function (error) { release(list); throw error; });
+        });
+      }, Promise.resolve([]));
     });
   }
 
@@ -130,7 +144,7 @@ var Singer = (function () {
     opening = true;
     showMicrophone("…");
     capture().then(function (one) {
-      return wanted === 1 ? [one] : captureTwo(one);
+      return wanted === 1 ? [one] : captureMore(one);
     }).then(function (opened) {
       if (mine !== attempt) return release(opened);
       opening = false;
@@ -139,13 +153,13 @@ var Singer = (function () {
       streams.forEach(function (stream) {
         stream.getAudioTracks()[0].onended = function () { closeMicrophone(); showMicrophone("disconnected"); };
       });
-      if (wanted === 2 && streams.length === 1 && track.getSettings().channelCount === 2) {
-        var splitter = context.createChannelSplitter(2);
+      var channels = streams.length > 1 ? 1 : Math.min(wanted, track.getSettings().channelCount || 1);
+      if (channels > 1) {
+        var splitter = context.createChannelSplitter(channels);
         sources[0].connect(splitter);
-        listenTo(splitter, 0);
-        listenTo(splitter, 1);
+        for (var i = 0; i < channels; i++) listenTo(splitter, i);
       } else sources.forEach(function (source) { listenTo(source); });
-      showMicrophone(wanted === 1 ? track.label || "on" : inputs.length === 2 ? "two" : "only one found");
+      showMicrophone(wanted === 1 ? track.label || "on" : (inputs.length < wanted ? "only " : "") + ["one", "two", "three", "four"][inputs.length - 1] + (inputs.length < wanted ? " found" : ""));
     }).catch(function (error) {
       if (mine !== attempt) return;
       opening = false;
@@ -171,7 +185,7 @@ var Singer = (function () {
   function judge(now, speed) {
     if (Math.abs(now - last) < 0.04) return;
     var sing = voices();
-    if (!sing[0] && !sing[1]) return;
+    if (!sing.some(Boolean)) return;
     var step = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY * speed;
     // Sung again after going back: only the last time counts.
     if (counting && now < last) [passed].concat(singers.map(function (singer) { return singer.earned; })).forEach(function (list) {
@@ -208,6 +222,7 @@ var Singer = (function () {
   function showScore(sing) {
     if (!sum(passed)) return;
     $("score").textContent = "";
+    $("player").classList.toggle("many", sing.filter(Boolean).length > 2);
     sing.forEach(function (voice, i) {
       if (!voice) return;
       var element = document.createElement("span"), time = sum(own(i, passed));
@@ -241,23 +256,26 @@ var Singer = (function () {
     while (first < notes.length && notes[first].end < now - BEFORE - 1) first++;
     for (var i = first; i < notes.length && notes[i].start < now + AFTER; i++) {
       var note = notes[i], active = now >= note.start && now <= note.end;
-      paint.fillStyle = owners && COLORS[owners[i]] ? COLORS[owners[i]][0] : "#fff";
+      paint.fillStyle = owners && owners[i] !== Turns.BOTH ? COLORS[owners[i]][0] : "#fff";
       paint.globalAlpha = active ? 1 : note.end < now ? 0.28 : 0.62;
       bar(paint, x0 + (note.start - now) * scale, x0 + (note.end - now) * scale - 3, y(note.note) - 10, 20);
     }
     paint.globalAlpha = 1;
+    // Who sings the same note as the others stays visible: with three or four, each gets a slightly different height.
+    var many = singers.filter(function (singer) { return singer.trail.length; }).length > 2;
     singers.forEach(function (singer, i) {
+      var shift = many ? (i - 1.5) * 9 : 0;
       singer.trail.forEach(function (point) {
         if (!point.note) return;
         paint.fillStyle = COLORS[i][point.good ? 0 : 1];
         paint.beginPath();
-        paint.arc(x0 + (point.at - now) * scale, y(point.note), 7, 0, 7);
+        paint.arc(x0 + (point.at - now) * scale, y(point.note) + shift, 7, 0, 7);
         paint.fill();
       });
       var lastPoint = singer.trail[singer.trail.length - 1];
       if (lastPoint && lastPoint.note) {
         paint.beginPath();
-        paint.arc(x0, y(lastPoint.note), 15, 0, 7);
+        paint.arc(x0, y(lastPoint.note) + shift, 15, 0, 7);
         paint.fill();
       }
     });
@@ -286,7 +304,7 @@ var Singer = (function () {
   reset();
 
   return {
-    reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw,
+    reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, retime: retime, hasNotes: function () { return notes.length > 0; }, draw: draw,
     // Off while practising: only the song itself counts.
     count: function (on) { counting = on; },
     // For the delay test: [{ key, label, note }], of the microphones that are there now.
@@ -301,7 +319,7 @@ var Singer = (function () {
     scores: function () {
       return singers.map(function (singer, i) {
         var whole = own(i, notes).reduce(function (total, note) { return total + note.end - note.start; }, 0);
-        return { color: ["Yellow", "Blue"][i], name: singer.name, heard: singer.heard, lines: lineScores(i), score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
+        return { color: NAMES[i], tone: COLORS[i][0], name: singer.name, heard: singer.heard, lines: lineScores(i), score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
       }).filter(function (result) { return result.score >= 10 && sum(passed) > 5; });
     }
   };

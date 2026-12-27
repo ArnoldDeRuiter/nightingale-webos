@@ -22,15 +22,13 @@ var Api = (function () {
     command(name, args).catch(function () {});
   }
 
-  // ---- Key
+  // ---- Key and tempo. The server makes the new sound and says when it is done.
 
   var NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], KEY_MS = 90000;
   var shifting = null;
 
-  function shift(song, steps) {
+  function shift(song, name, args) {
     return new Promise(function (resolve, reject) {
-      var parts = /^([A-G]#?)(.*)$/.exec(song.key || "");
-      if (!parts) return reject(new Error("The key of this song is not known"));
       var timer = setTimeout(function () { finish("The server took too long"); }, KEY_MS);
       function finish(error) {
         clearTimeout(timer);
@@ -38,20 +36,33 @@ var Api = (function () {
         if (error) reject(new Error(error)); else resolve();
       }
       shifting = function (done) { if (done.file_hash === song.file_hash) finish(done.error); };
-      command("shift_key", {
-        fileHash: song.file_hash, key: NAMES[(NAMES.indexOf(parts[1]) + steps + 12) % 12] + parts[2],
-        pitchRatio: Math.pow(2, steps / 12), keyOffset: steps
-      }).catch(function (error) { finish(error.message); });
+      args.fileHash = song.file_hash;
+      command(name, args).catch(function (error) { finish(error.message); });
     });
+  }
+
+  function shiftKey(song, steps) {
+    var parts = /^([A-G]#?)(.*)$/.exec(song.key || "");
+    if (!parts) return Promise.reject(new Error("The key of this song is not known"));
+    return shift(song, "shift_key", {
+      key: NAMES[(NAMES.indexOf(parts[1]) + steps + 12) % 12] + parts[2], pitchRatio: Math.pow(2, steps / 12), keyOffset: steps
+    });
+  }
+
+  function busy() { return shifting ? Promise.reject(new Error("The server is still changing another song")) : null; }
+
+  // tempo: 1 is normal, in steps of 0.1. The lyrics the server gives after this fit the new tempo.
+  function setTempo(song, tempo) {
+    if ((song.tempo || 1) === tempo) return Promise.resolve();
+    return busy() || shift(song, "shift_tempo", { tempo: tempo }).then(function () { song.tempo = tempo; });
   }
 
   // Back to the original first: Nightingale 1.5.0 starts from the key in use, but counts from the original one.
   function setKey(song, steps) {
     if (song.key_offset === steps) return Promise.resolve();
-    if (shifting) return Promise.reject(new Error("Another song is still changing key"));
-    return shift(song, 0).then(function () {
+    return busy() || shiftKey(song, 0).then(function () {
       song.key_offset = 0;
-      return steps ? shift(song, steps) : null;
+      return steps ? shiftKey(song, steps) : null;
     }).then(function () { song.key_offset = steps; });
   }
 
@@ -70,7 +81,7 @@ var Api = (function () {
   }
 
   function emit(type, payload) {
-    if (type === "shift-key-done" && shifting) shifting(payload);
+    if ((type === "shift-key-done" || type === "shift-tempo-done") && shifting) shifting(payload);
     if (listeners[type]) listeners[type](payload);
   }
 
@@ -78,6 +89,7 @@ var Api = (function () {
     command: command,
     publish: publish,
     setKey: setKey,
+    setTempo: setTempo,
     on: function (type, callback) { listeners[type] = callback; },
     use: function (address) {
       base = address.replace(/\/$/, "");

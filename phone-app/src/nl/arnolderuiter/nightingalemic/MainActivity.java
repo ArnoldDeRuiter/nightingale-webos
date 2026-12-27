@@ -24,8 +24,8 @@ import android.widget.TextView;
 import java.io.IOException;
 
 public final class MainActivity extends Activity implements Microphone.Listener {
-    private static final int[] COLORS = {0xFFFFD166, 0xFF6FD3FF};
-    private static final String[] NAMES = {"yellow", "blue"};
+    static final int[] COLORS = {0xFFFFD166, 0xFF6FD3FF, 0xFF8FE388, 0xFFFF9BE0};
+    private static final String[] NAMES = {"yellow", "blue", "green", "pink"};
     private static final String HINT = "Hold the phone close to your mouth, like a microphone.";
     private static final String DEFAULT_PORT = "64451";
     private static final int SING = 1, SCAN = 2;

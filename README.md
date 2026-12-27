@@ -8,15 +8,17 @@ Nightingale. Use at your own risk.
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
 - [Your phone as microphone](#your-phone-as-microphone) for the score, without an app
-- One or two singers, and the best scores of every singer kept with the song
+- One to four singers, and the best scores of every singer kept with the song
 - Two singers together, or [taking turns](#taking-turns), each in their own color
 - A song lower or higher, and the [key that suits your voice](#key)
+- A song [slower or faster](#tempo), without sounding lower or higher
 - Search the song list by title and artist, and sort it by title, artist, newest, not sung yet or high score
 - [Practise](#practising) one line or a verse again and again, slower if you like
 - After a song: how every line went, then who is next and in which key
 - Names in the queue, and the top singers of the evening between two songs
 - Covers for songs that have none in their file
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
+- [Video](#video) as background, and the picture of songs that are video files
 - Keeps the TV's screen saver away while a song plays, not while it is paused
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or on, as loud as you like from your phone
@@ -39,7 +41,7 @@ On the first start the app asks for the address of your server, such as
 
 | Button | Songs | Player |
 | --- | --- | --- |
-| OK | Sing now, add to queue, one or two singers, key | Pause, with buttons to practise, and for background, original singer, one or two singers, key, and next song |
+| OK | Sing now, add to queue, number of singers, key, tempo | Pause, with buttons to practise, and for background, original singer, number of singers, key, tempo, and next song |
 | Arrows | Choose. Up from the top row: search, sort, request a song, and more | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the search, or the app | Back to the songs |
 
@@ -65,7 +67,7 @@ The phone hears you, works out the note and sends only that note over your Wi-Fi
 times a second. The TV draws it and keeps the score. Your voice does not come out of
 the TV, and no sound leaves the phone.
 
-Two phones can sing at once, in yellow and blue. Scores are saved under the names typed
+Four phones can sing at once, in yellow, blue, green and pink. Scores are saved under the names typed
 on the phones.
 
 On the TV: **More**, **Sing with your phone**, and scan the code. There is also a small
@@ -180,6 +182,23 @@ changes before you press OK. The app learns a voice from the notes you reach and
 name shows up there after about one song, once its score was saved, and the suggestion
 gets better with every song. What it learned stays on the TV, not on the server.
 
+## Tempo
+
+**Tempo** makes a song slower or faster, from 70% to 130%, in the same key: before the song, or in the pause screen, where
+it then goes on from the same spot. As with the key, Nightingale makes the new sound the first time and keeps it, and the
+song stays that way until you change it back. To slow down only one line, use [Practising](#practising).
+
+## Video
+
+The backgrounds also have videos: nature, underwater, space, city and countryside. They come from
+[Pixabay](https://pixabay.com), through your Nightingale server, which keeps up to six of each and needs internet to
+fetch them. They are darkened, so the lyrics stay easy to read.
+
+For a song that is a video file, its own picture is the background, until you choose another one with Up. Its sound is
+not used: you hear Nightingale's version without the singer.
+
+Not every TV plays every clip. One that does not play is skipped.
+
 ## Practising
 
 In a song: OK, then **Practise this line**. The line you are at, or the one you just had, comes back until you stop. It
@@ -207,9 +226,9 @@ profiles, so they also show on its web page, and singers are deleted there. The 
 best singers of a song show next to its artist. Without an answer in 30 seconds
 nothing is saved.
 
-**Singers: 1** changes to 2 with OK, before a song or in the pause screen, and stays
-that way. Two singers need two microphones, or one stereo box with a microphone on
-the left and one on the right. The first is yellow, the second blue.
+**Singers: 1** changes to 2, 3 and 4 with OK, before a song or in the pause screen, and stays
+that way. Everybody needs a microphone: a phone, the remote, a USB microphone each, or one box
+with a microphone on every channel. The first is yellow, then blue, green and pink.
 
 After the song every line is a bar: high is good, a thin line was skipped or not yours. Your best line and the two that
 went worst are below it.
@@ -221,7 +240,7 @@ mouth. No button to hold. It needs Homebrew Channel with root, and was only trie
 
 It listens only while a song plays or the delay is measured, not in a pause. The sound stays on the TV and is not kept.
 If the app says so, move the remote to wake it. Listening uses more of its battery. A phone goes before the remote; with
-two singers, one can use the remote and the other a phone.
+more singers, one can use the remote and the others a phone.
 
 ### Microphone delay
 
@@ -253,14 +272,6 @@ put it in `/var/lib/webosbrew/nightingale.json` on the TV:
 The app reads this file on every start, through Homebrew Channel, which needs
 root. The file wins over the remembered address, so an address typed on the TV
 then only counts until the app closes.
-
-## Not in this app
-
-- Three or four singers at once
-- Video backgrounds, and the video of video files
-- Changing the tempo
-
-Nightingale's own page in a browser has all of these.
 
 ## Installing
 

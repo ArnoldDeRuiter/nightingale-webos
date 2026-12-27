@@ -24,11 +24,11 @@ or the [Android app](#the-android-app).
    TV lag behind in your browser, use the app.
 4. Type your name. Your scores are saved under it, so use the same name all evening.
 5. Press **Sing** and allow the microphone.
-6. The button turns yellow or blue: that is your colour on the TV. Hold the phone close to
+6. The button turns yellow, blue, green or pink: that is your colour on the TV. Hold the phone close to
    your mouth, like a real microphone, and sing.
 7. Done? Press **Stop**, so somebody else can sing.
 
-Two phones can sing at the same time.
+Four phones can sing at the same time.
 
 To choose a song, press **Choose a song** on the same page or in the app: search, and press **Sing** next to a song. It
 is then in the queue under your name. **Request** is for songs that still have to be found and prepared. The button is
@@ -70,7 +70,8 @@ TV of somebody you know, never for a page on the internet.
 | "Choosing songs is not set up" | The host has to update the helper and set `NIGHTINGALE_URL` |
 | The page does not open | Use the Wi-Fi of the house, not mobile data and not a guest network that is kept apart |
 | "Your browser did not allow the microphone" | Allow it in the browser's settings for this page, then press Sing again |
-| "Two phones are singing already" | Somebody else has to press Stop first |
+| "Four phones are singing already" | Somebody else has to press Stop first |
+| "Two phones are singing already. Update this app to sing with four." | Install the newest version of the Android app, or load the page again |
 | "The TV app is not listening" | Open Nightingale on the TV |
 | "No connection" | Go closer to the Wi-Fi, or load the page again |
 | The circle does not move when you sing | Another app has the microphone: close it, then Stop and Sing |
@@ -88,7 +89,7 @@ TV of somebody you know, never for a page on the internet.
 6. **More**, **Top singers** shows the best scores of the evening. They also show between
    songs, once two people have one.
 
-A phone replaces the TV's own microphone. To use both, set **Singers** to 2.
+A phone replaces the TV's own microphone. To use both, set **Singers** to 2 or more.
 
 Test scores are easy to remove: delete the singer on Nightingale's own web page.
 

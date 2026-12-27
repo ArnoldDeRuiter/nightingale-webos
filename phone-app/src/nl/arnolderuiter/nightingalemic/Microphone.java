@@ -21,7 +21,7 @@ import java.nio.charset.StandardCharsets;
 final class Microphone {
     interface Listener {
         void level(float level);
-        /** place is 0 (yellow) or 1 (blue). */
+        /** place is 0 to 3: yellow, blue, green, pink. */
         void connected(int place, boolean tvListens);
         void noConnection();
         /** It has stopped by itself. */
@@ -116,7 +116,7 @@ final class Microphone {
                 waiting = false;
             }
             try {
-                JSONObject answer = post("sing", new JSONObject().put("id", id).put("name", name).put("note", now));
+                JSONObject answer = post("sing", new JSONObject().put("id", id).put("name", name).put("colours", MainActivity.COLORS.length).put("note", now));
                 missed = 0;
                 if (answer.has("error")) { fail(answer.getString("error")); return; }
                 if (running) listener.connected(answer.getInt("place"), answer.getInt("screens") > 0);

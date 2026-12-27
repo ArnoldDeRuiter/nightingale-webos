@@ -5,6 +5,13 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; 
 section { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform 4s, opacity 1.2s; }
 .idle section { opacity: 0; }
 
+/* Video. A TV may draw it on a layer below the page, so it is darkened by something on top of it and never by opacity. */
+#film, #veil { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#film { object-fit: cover; visibility: hidden; }
+#film.on { visibility: visible; }
+#veil { background: rgba(0, 0, 0, .5); }
+.idle #film, .idle #veil { visibility: hidden; }
+
 /* Slow lights in the colours of the cover. Only transforms move, which costs the TV next to nothing. */
 #visual { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: .5; }
 #glow, #glow div { position: absolute; }
@@ -76,6 +83,10 @@ footer b { margin-right: 10px; color: #fff; }
 #player header p { font-size: 32px; color: #d8d4ec; }
 #score { position: absolute; right: 90px; top: 40px; font-size: 88px; line-height: 100px; font-weight: bold; color: #ffd166; }
 #score span { margin-left: 44px; }
+#player.many #score { font-size: 60px; }
+#player.many #score span { margin-left: 32px; }
+#player.many header { width: 1160px; }
+#player.many header h2, #player.many header p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #singer { position: absolute; left: 570px; top: 700px; border-radius: 14px; box-shadow: 0 0 0 40px #141226; }
 #lane { position: absolute; left: 90px; top: 170px; }
 #lyrics { position: absolute; left: 90px; top: 440px; width: 1740px; height: 420px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
@@ -94,7 +105,7 @@ footer b { margin-right: 10px; color: #fff; }
 #next.turn1 { color: rgba(111, 211, 255, .8); }
 #status { position: absolute; left: 90px; top: 520px; width: 1740px; text-align: center; font-size: 48px; line-height: 70px; white-space: pre-line; }
 #player footer { position: absolute; left: 90px; bottom: 48px; width: 1740px; font-size: 28px; color: #d8d4ec; }
-#controls { margin-bottom: 26px; }
+#controls { margin-bottom: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #controls > span { margin-right: 40px; }
 #player .part, #player.practice .song { display: none; }
 #player.practice .part { display: inline; }
@@ -112,6 +123,12 @@ footer b { margin-right: 10px; color: #fff; }
 #report .bars i.skipped { height: 4px; opacity: .2; }
 #report p { font-size: 32px; line-height: 46px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #report p b { display: inline-block; width: 250px; color: #d8d4ec; font-weight: normal; }
+#report.many { display: flex; flex-wrap: wrap; justify-content: space-between; }
+#report.many .singer { width: 840px; margin-bottom: 24px; }
+#report.many .bars { height: 80px; margin: 6px 0 10px; }
+#report.many .bars i { margin-right: 2px; }
+#report.many p { font-size: 28px; line-height: 40px; }
+#report.many p b { width: 210px; }
 #upnext { position: absolute; left: 410px; top: 530px; width: 1100px; height: 230px; display: flex; align-items: center; }
 #upnext img { width: 230px; height: 230px; margin-right: 40px; border-radius: 14px; object-fit: cover; }
 #upnext div { flex: 1; min-width: 0; }

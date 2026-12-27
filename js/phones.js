@@ -20,7 +20,7 @@ var Phones = (function () {
   return {
     use: use,
     address: function () { return address; },
-    // The name of the phone in that place (0 or 1), or nothing.
+    // The name of the phone in that place (0 to 3), or nothing.
     name: function (place) { return names[place] || null; },
     names: function () { return names.filter(Boolean); },
     note: function (place) { var last = heard[place]; return last && Date.now() - last.at < STALE_MS ? last.note : 0; },

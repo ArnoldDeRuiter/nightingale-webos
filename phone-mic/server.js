@@ -7,7 +7,7 @@ const QRCode = require("qrcode");
 const PORT = Number(process.env.PORT) || 8443, DATA = process.env.DATA_DIR || "/data";
 const NIGHTINGALE = (process.env.NIGHTINGALE_URL || "").replace(/\/$/, ""), REQUESTS = (process.env.REQUESTS_URL || "").replace(/\/$/, "");
 const SONGS_MS = 15000, SHOWN = 60, TIMEOUT_MS = 10000;
-const PLACES = 2, GONE_MS = 5000, MAX_BODY = 2000;
+const PLACES = 4, GONE_MS = 5000, MAX_BODY = 2000;
 const file = (name) => fs.readFileSync(path.join(__dirname, name));
 const html = (name) => ["text/html; charset=utf-8", Buffer.from(String(file(name)).replace("{{songs}}", NIGHTINGALE ? "yes" : ""))];
 const pages = { "/": html("index.html"), "/songs": html("songs.html"), "/pitch.js": ["text/javascript", file("pitch.js")] };
@@ -26,11 +26,12 @@ function leave(place) {
   tellPhones();
 }
 
-// Returns the place of this phone, 0 or 1, or -1 when all are taken.
-function join(id, name) {
+// Returns the place of this phone, 0 to 3, or -1 when all are taken. An Android app from before 0.9.0 only knows two
+// colours and would stop working in the other places.
+function join(id, name, colours) {
   let place = places.findIndex((phone) => phone && phone.id === id);
   if (place < 0) place = places.indexOf(null);
-  if (place < 0) return -1;
+  if (place < 0 || place >= colours) return -1;
   const known = places[place];
   places[place] = { id, name, seen: Date.now() };
   if (!known || known.name !== name) tellPhones();
@@ -144,8 +145,8 @@ function handle(request, response) {
     return read(request, (body) => {
       const id = String(body.id || "").slice(0, 40), name = String(body.name || "").trim().slice(0, 24);
       if (!id || !name) return answer(response, 400, { error: "Type your name first" });
-      const place = join(id, name);
-      if (place < 0) return answer(response, 409, { error: "Two phones are singing already" });
+      const colours = Number(body.colours) || 2, place = join(id, name, colours);
+      if (place < 0) return answer(response, 409, { error: colours < PLACES ? "Two phones are singing already. Update this app to sing with four." : "Four phones are singing already" });
       const note = Number(body.note);
       tell("note", { place, note: note > 20 && note < 110 ? note : 0 });
       answer(response, 200, { place, screens: screens.size });

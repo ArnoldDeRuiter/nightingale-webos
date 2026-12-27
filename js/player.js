@@ -129,6 +129,7 @@ var Player = (function () {
     showCountdown(lines[index] && music ? lines[index].start - now : 0);
     if (!finished) Singer.draw(now, playing, pace());
     Backdrop.draw();
+    Film.tick(now * tempo(), playing, tempo() * pace());
     words.forEach(function (word) {
       var filled = now >= word.end ? 1 : now <= word.start ? 0 : (now - word.start) / (word.end - word.start);
       if (filled === word.filled) return;
@@ -179,23 +180,25 @@ var Player = (function () {
     Api.publish("set_playback_options", {
       guideVolume: guide, guideAvailable: !!song && !song.no_stems, multiplayer: false,
       micEnabled: false, micMonitorEnabled: false, selectedMicId: null, microphones: [],
-      themes: Backdrop.styles, themeKey: Backdrop.current(),
+      themes: Backdrop.styles(), themeKey: Backdrop.current(),
       flavors: [], flavorKey: "", flavorAvailable: false
     });
   }
 
   // ---- Actions
 
-  // "1", "2", or "turns": two singers who each have their own lines.
+  // "1" to "4", or "turns": two singers who each have their own lines.
   function mode() { return localStorage.getItem("singers") || "1"; }
-  function singers() { return mode() === "1" ? 1 : 2; }
+  function singers() { return mode() === "turns" ? 2 : Number(mode()); }
+
+  // The tempo the server made the song in. All times here are those of the changed song; only its video has the original ones.
+  function tempo() { return song && song.tempo || 1; }
 
   function setTurns() {
     turns = mode() === "turns" && lines.length ? Turns.divide(lines) : null;
     Singer.setTurns(lines, turns);
     shown = -1;
   }
-
 
   function linesOf(transcript) {
     var spaced = ["ja", "zh", "yue", "th"].indexOf(transcript.language) < 0;
@@ -215,14 +218,14 @@ var Player = (function () {
     if (notes.length) Range.keepSong(song.file_hash, notes, song.key_offset);
   }
 
-  function play(next, key) {
+  function play(next, key, speed) {
     stop(true);
     var mine = ++load;
     heard = {};
     song = next;
     $("song-title").textContent = song.title;
     $("song-artist").textContent = song.artist;
-    $("total").textContent = time(song.duration_secs);
+    $("total").textContent = time(song.duration_secs / tempo());
     $("status").textContent = "Loading…";
     showGuide();
     showControls();
@@ -231,24 +234,41 @@ var Player = (function () {
     draw();
     audio().resume();
     Singer.open(audio(), singers());
-    var hash = { fileHash: song.file_hash };
     var current = function () { return mine === load; };
-    Api.command("load_transcript", hash).then(function (transcript) {
+    if (song.is_video) Api.command("ensure_playable_source_video", { fileHash: song.file_hash }).then(function (path) {
+      if (!current() || !path) return;
+      Backdrop.setSong(path);
+      publishOptions();
+    }).catch(function () {});
+    // The lyrics depend on the tempo, not on the key.
+    (speed === undefined || speed === tempo() ? Promise.resolve() : retiming(speed)).then(function () {
       if (!current()) return;
-      lines = linesOf(transcript);
-      setTurns();
-      heard.lyrics = true;
-      useNotes(heard);
-    }).catch(function () {
-      heard.lyrics = true;
-      useNotes(heard);
-      if (current()) $("next").textContent = "No lyrics for this song";
-    });
-    var changed = key === undefined || key === song.key_offset ? Promise.resolve() : changing(key);
-    changed.then(function () { if (current()) loadSound(); });
+      loadLyrics();
+      return key === undefined || key === song.key_offset ? null : changing(key);
+    }).then(function () { if (current()) loadSound(); });
   }
 
-  // A song that cannot change key is still sung, in the key it has.
+  function loadLyrics() {
+    var mine = load, notes = heard;
+    var done = function () { notes.lyrics = true; useNotes(notes); };
+    Api.command("load_transcript", { fileHash: song.file_hash }).then(function (transcript) {
+      if (mine !== load) return;
+      lines = linesOf(transcript);
+      setTurns();
+      done();
+    }).catch(function () {
+      if (mine !== load) return;
+      done();
+      $("next").textContent = "No lyrics for this song";
+    });
+  }
+
+  // A song that cannot change key or tempo is still sung, as it is.
+  function retiming(speed) {
+    $("status").textContent = "Changing the tempo…";
+    return Api.setTempo(song, speed).catch(function (error) { hooks.failed(error.message); });
+  }
+
   function changing(key) {
     $("status").textContent = "Changing the key…";
     return Api.setKey(song, key).catch(function (error) { hooks.failed(error.message); });
@@ -319,8 +339,30 @@ var Player = (function () {
     });
   }
 
+  // The same from the pause screen: every time in the song moves along.
+  function changeTempo(speed) {
+    if (!music || finished) return;
+    if (speed === tempo()) return resume();
+    pause();
+    endLoop();
+    var mine = ++load, before = tempo();
+    music = vocals = null;
+    retiming(speed).then(function () {
+      if (mine !== load) return;
+      var longer = before / tempo();
+      offset *= longer;
+      heard = {};
+      Singer.retime(longer);
+      lines = [];
+      shown = -1;
+      loadLyrics();
+      loadSound();
+    });
+  }
+
   function stop(silent) {
     load++;
+    Backdrop.setSong(null);
     cancelAnimationFrame(frame);
     stopSources();
     song = music = vocals = null;
@@ -448,7 +490,7 @@ var Player = (function () {
   }
 
   return {
-    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, changeKey: changeKey, setGuide: setGuide,
+    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, changeKey: changeKey, changeTempo: changeTempo, setGuide: setGuide,
     publishStatus: publishStatus, publishOptions: publishOptions,
     toggle: function () { if (playing) pause(); else resume(); },
     skip: function (seconds) { seek(position() + seconds); },
@@ -462,9 +504,9 @@ var Player = (function () {
     audio: audio,
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
     skipOutro: function () { if (song && music && !finished) finish(); },
-    singers: mode, notesOf: notesOf,
+    singers: mode, count: singers, notesOf: notesOf,
     toggleSingers: function () {
-      localStorage.setItem("singers", { 1: "2", 2: "turns" }[mode()] || "1");
+      localStorage.setItem("singers", { 1: "2", 2: "turns", turns: "3", 3: "4" }[mode()] || "1");
       if (song) { setTurns(); Singer.open(audio(), singers()); }
     },
     toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },

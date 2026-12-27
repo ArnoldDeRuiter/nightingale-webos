@@ -79,7 +79,7 @@ footer b { margin-right: 10px; color: #fff; }
 #singer { position: absolute; left: 570px; top: 700px; }
 #lane { position: absolute; left: 90px; top: 170px; }
 #lyrics { position: absolute; left: 90px; top: 440px; width: 1740px; height: 420px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
-#status:not(:empty) + #lyrics { visibility: hidden; }
+#status:not(:empty) ~ #lyrics { visibility: hidden; }
 #countdown { height: 50px; margin-bottom: 10px; font-size: 34px; color: #d8d4ec; }
 #countdown b { display: inline-block; width: 26px; height: 26px; margin: 0 12px; border-radius: 13px; background: #ffd166; }
 #line { font-size: 96px; line-height: 118px; font-weight: bold; }

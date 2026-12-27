@@ -10,7 +10,7 @@ body { margin: 0; min-height: 100vh; padding: 32px 24px; display: flex; flex-dir
 h1 { margin: 0; font-size: 28px; }
 p { margin: 0; min-height: 56px; max-width: 420px; color: #d8d4ec; }
 input { width: 100%; max-width: 360px; padding: 16px; border: 2px solid #5b4a86; border-radius: 12px; background: #2a2648; color: #fff; font: inherit; text-align: center; }
-button { width: 230px; height: 230px; border: 0; border-radius: 50%; background: #2a2648; color: #fff; font: bold 28px system-ui, sans-serif; box-shadow: 0 0 0 var(--ring, 0px) var(--color, #5b4a86); transition: box-shadow .08s; }
+button { width: 220px; height: 220px; margin: 28px 0; border: 0; border-radius: 50%; background: #2a2648; color: #fff; font: bold 28px system-ui, sans-serif; box-shadow: 0 0 0 var(--ring, 0px) var(--color, #5b4a86); transition: box-shadow .08s; }
 .on button { background: var(--color); color: #141226; }
 </style>
 </head>
@@ -83,7 +83,7 @@ button { width: 230px; height: 230px; border: 0; border-radius: 50%; background:
       small[i] = (samples[4 * i] + samples[4 * i + 1] + samples[4 * i + 2] + samples[4 * i + 3]) / 4;
       energy += small[i] * small[i];
     }
-    document.body.style.setProperty("--ring", Math.min(40, Math.round(Math.sqrt(energy / 1024) * 260)) + "px");
+    document.body.style.setProperty("--ring", Math.min(36, Math.round(Math.sqrt(energy / 1024) * 260)) + "px");
     busy = true;
     fetch("sing", { method: "POST", body: JSON.stringify({ id: id, name: $("name").value.trim(), note: Pitch.detect(small, 0, 1024, context.sampleRate / 4) }) }).then(function (response) {
       return response.json().then(function (state) {

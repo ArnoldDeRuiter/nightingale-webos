@@ -62,36 +62,12 @@ The phone hears you, works out the note and sends only that note over your Wi-Fi
 times a second. The TV draws it and keeps the score. Your voice does not come out of
 the TV, and no sound leaves the phone.
 
-1. On the TV: **More**, **Sing with your phone**. Scan the code.
-2. The first time, the phone warns about the certificate. Phones only allow a
-   microphone over https, and the certificate is your own. Choose to go on.
-3. Type your name and press **Sing**. Hold the phone close to your mouth.
-
 Two phones can sing at once, in yellow and blue. Scores are saved under the names typed
 on the phones.
 
-This needs a small helper on a computer that is always on, such as the one that runs
-Nightingale:
-
-```yaml
-services:
-  phone-mic:
-    build:
-      context: https://github.com/ArnoldDeRuiter/nightingale-webos.git#master
-      dockerfile: phone-mic/Dockerfile
-    restart: unless-stopped
-    ports:
-      - "192.168.1.10:64451:8443"          # your server's own address, not the internet
-    environment:
-      CERT_NAMES: IP:192.168.1.10
-    volumes:
-      - phone-mic:/data                    # the certificate; your own cert.pem and key.pem work too
-volumes:
-  phone-mic:
-```
-
-Then add `phones` to the [address file](#setting-the-address-from-a-file-optional) on the
-TV. There is no password: everybody on your network can use it.
+On the TV: **More**, **Sing with your phone**, and scan the code. It needs a small helper
+on your server. [The guide](docs/phone-microphone.md) has the steps for you and your
+guests, the setup, and what to do when it does not work.
 
 ## Names in the queue
 

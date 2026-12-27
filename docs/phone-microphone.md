@@ -16,6 +16,8 @@ Your phone becomes the microphone for the score. Nothing to install: it is a web
    [why](#why-does-my-phone-warn-me). Go on:
    - **iPhone (Safari):** Show Details, then "visit this website", then Visit Website.
    - **Android (Chrome):** Advanced, then Proceed.
+   - **Android (Firefox, IronFox):** Advanced, then accept the risk and continue. IronFox forgets
+     this and your name when you close it, so it asks again next time.
 4. Type your name. Your scores are saved under it, so use the same name all evening.
 5. Press **Sing** and allow the microphone.
 6. The button turns yellow or blue: that is your colour on the TV. Hold the phone close to
@@ -101,5 +103,5 @@ Use `http` here, although phones use `https`: the helper speaks both on one port
   the internet.
 - No more warnings on the phones: put a `cert.pem` and `key.pem` that phones trust in
   `/data`, and open the page by the name in that certificate.
-- This is new, and only tested in Chrome on a computer so far, not with a real phone and TV.
+- This is new, and only tested in Chrome and Firefox on a computer so far, not with a real phone and TV.
   If the dots come too late or too early, change `PHONE_LATENCY` in `js/singer.js`.

@@ -11,6 +11,9 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/api.js`: commands (`/api/cmd/<name>`), files (`/api/asset`), events (`/ws`)
 - `js/player.js`: sound, lyrics, and what the phone remote shows
 - `js/pitch.js`: which note is sung; `js/singer.js`: note lane, microphone, score
+- `js/notes.js`: cleans the notes `js/pitch.js` found, for the lane, the score and the key. Measured on 9 songs
+  (2026-12-28): 0 to 21% of the note time had no words, notes 20 dB under the usual one were at most 2.5%, and 184 of 220
+  lone jumps were the right note in the wrong octave. Notes of instruments during the words stay in
 - `js/turns.js`: which lines are for which singer. Nightingale's lyrics have no singer in them (checked 2026-12-27)
 - `js/range.js`: learns each singer's range (`localStorage` `ranges`) and suggests a key, from how long a song stays
   on each note (`songs`). `heard` in `js/singer.js` keeps the notes tried and hit in the singer's own octave

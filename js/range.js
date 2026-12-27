@@ -5,6 +5,12 @@ var Range = (function () {
 
   function load(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
 
+  // What was kept of songs before 0.8.0 had the instruments' notes in it.
+  if (localStorage.getItem("songs-made") !== "0.8.0") {
+    localStorage.removeItem("songs");
+    localStorage.setItem("songs-made", "0.8.0");
+  }
+
   // heard: { note: [seconds tried, seconds right] }
   function add(name, heard) {
     var all = load("ranges"), mine = all[name] || {};

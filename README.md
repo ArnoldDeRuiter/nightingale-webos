@@ -198,6 +198,10 @@ The score is the share of the singing time in which you hit the original note. O
 semitone off still counts, two count half, and the octave does not matter. While you
 sing it counts the part you have had; at the end it counts the whole song.
 
+The notes come from the singer's track, and instruments can leak into that. The app leaves out notes where the lyrics
+have no words, very soft ones, and single notes that jump away. A melody without words, such as "ooh" that is not in
+the lyrics, is left out too.
+
 After the song the app asks who sang. Singers and scores are Nightingale's own
 profiles, so they also show on its web page, and singers are deleted there. The three
 best singers of a song show next to its artist. Without an answer in 30 seconds

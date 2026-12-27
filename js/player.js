@@ -197,9 +197,28 @@ var Player = (function () {
   }
 
 
+  function linesOf(transcript) {
+    var spaced = ["ja", "zh", "yue", "th"].indexOf(transcript.language) < 0;
+    return transcript.segments.filter(function (line) { return line.words && line.words.length; }).map(function (line) {
+      return { start: line.start, end: line.end, text: line.text.trim(), words: line.words, spaced: spaced };
+    });
+  }
+
+  // The notes to sing need both the singer's track and the lyrics, whichever comes last.
+  var heard = {};
+
+  function useNotes(mine) {
+    if (mine !== heard || !mine.notes || !mine.lyrics) return;
+    var notes = Notes.clean(mine.notes, lines, mine.voice);
+    heard = {};              // the singer's track is large
+    Singer.setNotes(notes);
+    if (notes.length) Range.keepSong(song.file_hash, notes, song.key_offset);
+  }
+
   function play(next, key) {
     stop(true);
     var mine = ++load;
+    heard = {};
     song = next;
     $("song-title").textContent = song.title;
     $("song-artist").textContent = song.artist;
@@ -216,12 +235,13 @@ var Player = (function () {
     var current = function () { return mine === load; };
     Api.command("load_transcript", hash).then(function (transcript) {
       if (!current()) return;
-      var spaced = ["ja", "zh", "yue", "th"].indexOf(transcript.language) < 0;
-      lines = transcript.segments.filter(function (line) { return line.words && line.words.length; }).map(function (line) {
-        return { start: line.start, end: line.end, text: line.text.trim(), words: line.words, spaced: spaced };
-      });
+      lines = linesOf(transcript);
       setTurns();
+      heard.lyrics = true;
+      useNotes(heard);
     }).catch(function () {
+      heard.lyrics = true;
+      useNotes(heard);
       if (current()) $("next").textContent = "No lyrics for this song";
     });
     var changed = key === undefined || key === song.key_offset ? Promise.resolve() : changing(key);
@@ -257,8 +277,9 @@ var Player = (function () {
           if (Singer.hasNotes()) return;
           return Pitch.notes(voice).then(function (notes) {
             if (!current()) return;
-            Singer.setNotes(notes);
-            if (notes.length) Range.keepSong(song.file_hash, notes, song.key_offset);
+            heard.notes = notes;
+            heard.voice = voice;
+            useNotes(heard);
           });
         }, function () {});
       });
@@ -271,10 +292,13 @@ var Player = (function () {
   function notesOf(song) {
     var known = Range.song(song.file_hash);
     if (known) return Promise.resolve(known);
-    return Api.command("get_audio_paths", { fileHash: song.file_hash }).then(function (paths) {
+    var hash = { fileHash: song.file_hash }, lyrics = Api.command("load_transcript", hash).then(linesOf, function () { return []; });
+    return Api.command("get_audio_paths", hash).then(function (paths) {
       if (!paths.vocals) throw new Error("The notes of this song are not known");
       return decode(paths.vocals);
-    }).then(Pitch.notes).then(function (notes) {
+    }).then(function (voice) {
+      return Promise.all([Pitch.notes(voice), lyrics]).then(function (both) { return Notes.clean(both[0], both[1], voice); });
+    }).then(function (notes) {
       if (!notes.length) throw new Error("The notes of this song are not known");
       return Range.keepSong(song.file_hash, notes, song.key_offset);
     });
@@ -300,6 +324,7 @@ var Player = (function () {
     cancelAnimationFrame(frame);
     stopSources();
     song = music = vocals = null;
+    heard = {};
     lines = []; turns = null; words = []; shown = -1; countdown = "";
     offset = 0; playing = finished = false;
     endLoop();

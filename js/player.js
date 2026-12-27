@@ -178,6 +178,8 @@ var Player = (function () {
 
   // ---- Actions
 
+  function singers() { return localStorage.getItem("singers") === "2" ? 2 : 1; }
+
   function play(next) {
     stop(true);
     var mine = ++load;
@@ -192,7 +194,7 @@ var Player = (function () {
     publishStatus();
     draw();
     audio().resume();
-    Singer.open(audio());
+    Singer.open(audio(), singers());
     var hash = { fileHash: song.file_hash };
     var current = function () { return mine === load; };
     Api.command("load_transcript", hash).then(function (transcript) {
@@ -293,7 +295,13 @@ var Player = (function () {
     skip: function (seconds) { seek(position() + seconds); },
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
     skipOutro: function () { if (song && music && !finished) finish(); },
+    singers: singers,
+    toggleSingers: function () {
+      localStorage.setItem("singers", singers() === 1 ? 2 : 1);
+      if (song) Singer.open(audio(), singers());
+    },
     toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },
+    song: function () { return song; },
     active: function () { return !!song; },
     ready: function () { return !!music; },
     guide: function () { return guide; },

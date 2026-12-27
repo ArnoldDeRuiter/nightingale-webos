@@ -21,11 +21,12 @@
 </section>
 
 <section id="library" hidden>
+  <form id="find-form" hidden><input id="find" type="text" maxlength="100" placeholder="Title or artist" autocomplete="off" autocapitalize="off" spellcheck="false"></form>
   <header>
     <h1 id="focused-title"></h1>
     <p id="focused-artist"></p>
   </header>
-  <div id="menu"><div class="action">Request a song</div><div class="action">Phone remote</div><div class="action">Server</div></div>
+  <div id="menu"><div class="action" id="find-action">Search</div><div class="action" id="request-action">Request a song</div><div class="action">Phone remote</div><div class="action">Server</div></div>
   <div id="scroller"><div id="grid"></div></div>
   <footer>
     <span><b>OK</b> Play</span>
@@ -49,6 +50,7 @@
   <div id="score"></div>
   <canvas id="lane" width="1740" height="250"></canvas>
   <p id="status"></p>
+  <form id="singer" hidden><input id="singer-name" type="text" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false"></form>
   <div id="lyrics">
     <div id="countdown"></div>
     <div id="line"></div>

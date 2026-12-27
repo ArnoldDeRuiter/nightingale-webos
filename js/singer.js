@@ -5,11 +5,14 @@ var Singer = (function () {
   var LATENCY = 0.1;                     // a microphone hears you a little later
   var WIDTH = 1740, HEIGHT = 250, MARGIN = 26;
   var notes = [], middle = 60, span = 14, first = 0;
-  var stream = null, analyser = null, input = null, samples = null, small = null;
-  var trail = [], hits = 0, total = 0, last = 0, context = null, opening = false;
+  var COLORS = [["#ffd166", "#ff7a6b"], ["#6fd3ff", "rgba(111, 211, 255, .45)"]];   // on the note, and off it
+  var streams = [], inputs = [], small = new Float32Array(1024);
+  var wanted = 1, attempt = 0, opening = false, context = null;
+  var singers = [], passed = [], last = 0;
 
   function reset() {
-    notes = []; trail = []; hits = total = last = first = 0;
+    notes = []; passed = []; last = first = 0;
+    singers = [0, 1].map(function () { return { trail: [], earned: [] }; });
     $("score").textContent = "";
     $("lane").getContext("2d").clearRect(0, 0, WIDTH, HEIGHT);
   }
@@ -36,66 +39,126 @@ var Singer = (function () {
   function showMicrophone(text) { $("microphone").textContent = text.slice(0, 24); }
 
   function closeMicrophone() {
-    if (input) input.disconnect();
-    if (stream) stream.getTracks().forEach(function (track) { track.onended = null; track.stop(); });
-    stream = input = analyser = null;
+    attempt++;
+    opening = false;
+    inputs.forEach(function (input) { input.source.disconnect(); });
+    streams.forEach(function (stream) { stream.getTracks().forEach(function (track) { track.onended = null; track.stop(); }); });
+    streams = []; inputs = [];
   }
 
-  function openMicrophone(audio) {
+  // Clean-up made for phone calls damages singing.
+  function capture(more) {
+    var audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    for (var key in more) audio[key] = more[key];
+    return navigator.mediaDevices.getUserMedia({ audio: audio });
+  }
+
+  function release(list) { list.forEach(function (stream) { stream.getTracks().forEach(function (track) { track.stop(); }); }); }
+
+  // Two microphones, or one box with a microphone on its left and one on its right channel.
+  // Devices only show their names and ids after the first one was opened.
+  function captureTwo(one) {
+    return navigator.mediaDevices.enumerateDevices().then(function (devices) {
+      var ids = devices.filter(function (device) {
+        return device.kind === "audioinput" && device.deviceId && device.deviceId !== "default" && device.deviceId !== "communications";
+      }).map(function (device) { return device.deviceId; });
+      release([one]);
+      if (ids.length < 2) return capture({ channelCount: 2 }).then(function (stream) { return [stream]; });
+      return capture({ deviceId: { exact: ids[0] } }).then(function (left) {
+        return capture({ deviceId: { exact: ids[1] } }).then(function (right) { return [left, right]; }, function (error) { release([left]); throw error; });
+      });
+    });
+  }
+
+  function listenTo(source, channel) {
+    var analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+    source.connect(analyser, channel || 0);   // never to the speakers: that would howl
+    inputs.push({ source: source, analyser: analyser, samples: new Float32Array(4096) });
+  }
+
+  function openMicrophone(audio, count) {
     context = audio;
-    var devices = navigator.mediaDevices;
-    if (stream || opening) return;
-    if (!devices || !devices.getUserMedia) return showMicrophone("not possible here");
+    if (count && count !== wanted) { closeMicrophone(); wanted = count; }
+    if (opening || inputs.length === wanted) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return showMicrophone("not possible here");
+    closeMicrophone();
+    var mine = attempt;
     opening = true;
     showMicrophone("…");
-    // Clean-up made for phone calls damages singing.
-    devices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (opened) {
+    capture().then(function (one) {
+      return wanted === 1 ? [one] : captureTwo(one);
+    }).then(function (opened) {
+      if (mine !== attempt) return release(opened);
       opening = false;
-      stream = opened;
-      var track = stream.getAudioTracks()[0];
-      track.onended = function () { closeMicrophone(); showMicrophone("disconnected"); };
-      input = context.createMediaStreamSource(stream);
-      analyser = context.createAnalyser();
-      analyser.fftSize = 4096;
-      samples = new Float32Array(4096);
-      small = new Float32Array(1024);
-      input.connect(analyser);           // never to the speakers: that would howl
-      showMicrophone(track.label || "on");
+      streams = opened;
+      var track = streams[0].getAudioTracks()[0], sources = streams.map(function (stream) { return context.createMediaStreamSource(stream); });
+      streams.forEach(function (stream) {
+        stream.getAudioTracks()[0].onended = function () { closeMicrophone(); showMicrophone("disconnected"); };
+      });
+      if (wanted === 2 && streams.length === 1 && track.getSettings().channelCount === 2) {
+        var splitter = context.createChannelSplitter(2);
+        sources[0].connect(splitter);
+        listenTo(splitter, 0);
+        listenTo(splitter, 1);
+      } else sources.forEach(function (source) { listenTo(source); });
+      showMicrophone(wanted === 1 ? track.label || "on" : inputs.length === 2 ? "two" : "only one found");
     }).catch(function (error) {
+      if (mine !== attempt) return;
       opening = false;
       showMicrophone(error.name === "NotFoundError" ? "none found" : "refused");
     });
   }
 
-  function listen() {
-    analyser.getFloatTimeDomainData(samples);
+  function listen(input) {
+    var samples = input.samples;
+    input.analyser.getFloatTimeDomainData(samples);
     for (var i = 0; i < 1024; i++) small[i] = (samples[4 * i] + samples[4 * i + 1] + samples[4 * i + 2] + samples[4 * i + 3]) / 4;
     return Pitch.detect(small, 0, 1024, context.sampleRate / 4);
   }
 
   function noteAt(time) {
-    for (var i = first; i < notes.length && notes[i].start <= time; i++) if (notes[i].end >= time) return notes[i];
-    return null;
+    for (var i = first; i < notes.length && notes[i].start <= time; i++) if (notes[i].end >= time) return i;
+    return -1;
   }
+
+  function sum(list) { return list.reduce(function (total, value) { return total + (value || 0); }, 0); }
 
   // Compares a few moments a second, about as often as the notes were measured.
   function judge(now) {
-    if (!analyser || Math.abs(now - last) < 0.04) return;
-    var passed = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY;
+    if (!inputs.length || Math.abs(now - last) < 0.04) return;
+    var step = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY;
+    // Sung again after going back: only the last time counts.
+    if (now < last) [passed].concat(singers.map(function (singer) { return singer.earned; })).forEach(function (list) {
+      while (list.length && notes[list.length - 1].end > at) list.pop();
+    });
     last = now;
-    var sung = listen(), target = noteAt(at), good = 0;
-    if (target) {
-      if (sung) {
+    var index = noteAt(at), target = notes[index];
+    if (target) passed[index] = (passed[index] || 0) + step;
+    inputs.forEach(function (input, i) {
+      var singer = singers[i], trail = singer.trail, sung = listen(input), good = 0;
+      if (target && sung) {
         sung = near(sung, target.note);
         var off = Math.abs(sung - target.note);
         good = off <= 1 ? 1 : off <= 2 ? 0.5 : 0;
-      }
-      total += passed;
-      hits += passed * good;
-      $("score").textContent = Math.round(100 * hits / total);
-    } else if (sung) sung = near(sung, trail.length && trail[trail.length - 1].note || middle);
-    trail.push({ at: at, note: sung, good: good });
-    while (trail.length && trail[0].at < at - BEFORE) trail.shift();
+        singer.earned[index] = (singer.earned[index] || 0) + step * good;
+      } else if (sung) sung = near(sung, trail.length && trail[trail.length - 1].note || middle);
+      trail.push({ at: at, note: sung, good: good });
+      while (trail.length && (trail[0].at < at - BEFORE || trail[0].at > at)) trail.shift();
+    });
+    if (target) showScore();
+  }
+
+  function showScore() {
+    var time = sum(passed);
+    if (!time) return;
+    $("score").textContent = "";
+    inputs.forEach(function (input, i) {
+      var element = document.createElement("span");
+      element.style.color = COLORS[i][0];
+      element.textContent = Math.round(100 * sum(singers[i].earned) / time);
+      $("score").appendChild(element);
+    });
   }
 
   // ---- Drawing
@@ -124,28 +187,37 @@ var Singer = (function () {
       paint.fillStyle = active ? "#fff" : note.end < now ? "rgba(255, 255, 255, .28)" : "rgba(255, 255, 255, .62)";
       bar(paint, x0 + (note.start - now) * scale, x0 + (note.end - now) * scale - 3, y(note.note) - 10, 20);
     }
-    trail.forEach(function (point) {
-      if (!point.note) return;
-      paint.fillStyle = point.good ? "#ffd166" : "#ff7a6b";
-      paint.beginPath();
-      paint.arc(x0 + (point.at - now) * scale, y(point.note), 7, 0, 7);
-      paint.fill();
+    singers.forEach(function (singer, i) {
+      singer.trail.forEach(function (point) {
+        if (!point.note) return;
+        paint.fillStyle = COLORS[i][point.good ? 0 : 1];
+        paint.beginPath();
+        paint.arc(x0 + (point.at - now) * scale, y(point.note), 7, 0, 7);
+        paint.fill();
+      });
+      var lastPoint = singer.trail[singer.trail.length - 1];
+      if (lastPoint && lastPoint.note) {
+        paint.beginPath();
+        paint.arc(x0, y(lastPoint.note), 15, 0, 7);
+        paint.fill();
+      }
     });
-    var lastPoint = trail[trail.length - 1];
-    if (lastPoint && lastPoint.note) {
-      paint.beginPath();
-      paint.arc(x0, y(lastPoint.note), 15, 0, 7);
-      paint.fill();
-    }
   }
 
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
     navigator.mediaDevices.addEventListener("devicechange", function () { if (context && Player.active()) openMicrophone(context); });
   }
 
+  reset();
+
   return {
     reset: reset, setNotes: setNotes, draw: draw, open: openMicrophone, close: closeMicrophone,
-    // Null without a microphone, or when nobody sang.
-    score: function () { return hits > 0 && total > 5 ? Math.round(100 * hits / total) : null; }
+    // Out of 1000 for the whole song, as Nightingale keeps them. Nobody is in it who did not sing.
+    scores: function () {
+      var whole = notes.reduce(function (total, note) { return total + note.end - note.start; }, 0);
+      return singers.map(function (singer, i) {
+        return { color: ["Yellow", "Blue"][i], score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
+      }).filter(function (result) { return result.score > 0 && sum(passed) > 5; });
+    }
   };
 })();

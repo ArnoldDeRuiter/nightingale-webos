@@ -63,6 +63,10 @@ install: build the ipk and use `appInstallService/dev/install` (see
   seconds for a song of 4 minutes.
 - The phone remote is Nightingale's own page. It works because `player.js`
   publishes the same status, progress and options as Nightingale's player.
+- Scores go to Nightingale as 0-1000 (`add_score`), shown as 0-100. A profile must
+  exist first, or the server drops the score without an error.
+- Two singers were only tested in Chrome with made-up microphones (2026-12-27): two
+  devices, and one device with two channels.
 - An installed app is a secure context on webOS, so `getUserMedia` works without
   https. It answered `NotFoundError` on 2026-12-27, but the remote was not
   connected over Bluetooth then, so its microphone is untested, like a USB one. `LATENCY` in `singer.js` is a guess until then.

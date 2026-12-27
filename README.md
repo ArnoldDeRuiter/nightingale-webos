@@ -7,6 +7,8 @@ Nightingale. Use at your own risk.
 - Songs as large covers, made for the arrow keys
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
+- One or two singers, and the best scores of every singer kept with the song
+- Search the song list by title and artist
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - Keeps the TV's screen saver away while a song plays, not while it is paused
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
@@ -30,9 +32,9 @@ On the first start the app asks for the address of your server, such as
 
 | Button | Songs | Player |
 | --- | --- | --- |
-| OK | Sing now, or add to queue | Pause, with buttons for background, original singer and next song |
-| Arrows | Choose. Up from the top row: phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
-| Back | Close the app | Back to the songs |
+| OK | Sing now, or add to queue | Pause, with buttons for background, original singer, one or two singers, and next song |
+| Arrows | Choose. Up from the top row: search, request a song, phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
+| Back | Close the search, or the app | Back to the songs |
 
 The Magic Remote's pointer works too. On a remote with colour buttons: red turns the original singer on or off, green
 adds to the queue, blue shows the phone remote and yellow changes the server.
@@ -130,7 +132,17 @@ which. Neither a USB microphone nor the one in LG's remote has been tried on a T
 yet.
 
 The score is the share of the singing time in which you hit the original note. One
-semitone off still counts, two count half, and the octave does not matter.
+semitone off still counts, two count half, and the octave does not matter. While you
+sing it counts the part you have had; at the end it counts the whole song.
+
+After the song the app asks who sang. Singers and scores are Nightingale's own
+profiles, so they also show on its web page, and singers are deleted there. The three
+best singers of a song show next to its artist. Without an answer in 30 seconds
+nothing is saved.
+
+**Singers: 1** changes to 2 with OK, before a song or in the pause screen, and stays
+that way. Two singers need two microphones, or one stereo box with a microphone on
+the left and one on the right. The first is yellow, the second blue.
 
 ### Setting the address from a file (optional)
 
@@ -150,7 +162,7 @@ then only counts until the app closes.
 
 ## Not in this app
 
-- Several singers at once, and scores that are kept
+- Three or four singers at once
 - Video backgrounds, and the video of video files
 - Changing key or tempo
 

@@ -6,6 +6,9 @@ Nightingale. Use at your own risk.
 
 - Songs as large covers, made for the arrow keys
 - Large lyrics that fill word by word, with a countdown before you start
+- The notes of the song, and with a microphone your own voice on top and a score
+- Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
+- Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or as loud as you like
 - A queue, and Nightingale's phone remote to fill it and control the TV
 
@@ -26,12 +29,21 @@ On the first start the app asks for the address of your server, such as
 | Button | Songs | Player |
 | --- | --- | --- |
 | OK | Play | Pause, resume |
-| Hold OK | Add to queue | |
+| Hold OK | Add to queue | Next background |
 | Arrows | Choose. Up from the top row: phone remote and server | Left and right: 10 seconds. Up and down: volume of the original singer |
 | Back | Close the app | Back to the songs |
 
 On a remote with colour buttons: red turns the original singer on or off, green
 adds to the queue, blue shows the phone remote and yellow changes the server.
+
+## Microphone
+
+The app uses a microphone as soon as the TV has one; the player's bottom line says
+which. The microphone in LG's remote is not available to apps. A USB microphone
+has not been tried on a TV yet.
+
+The score is the share of the singing time in which you hit the original note. One
+semitone off still counts, two count half, and the octave does not matter.
 
 ### Setting the address from a file (optional)
 
@@ -48,7 +60,7 @@ then only counts until the app closes.
 
 ## Not in this app
 
-- Scores and microphones
+- Several singers at once, and scores that are kept
 - Video backgrounds, and the video of video files
 - Changing key or tempo
 

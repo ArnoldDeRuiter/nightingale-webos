@@ -10,6 +10,8 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 
 - `js/api.js`: commands (`/api/cmd/<name>`), files (`/api/asset`), events (`/ws`)
 - `js/player.js`: sound, lyrics, and what the phone remote shows
+- `js/pitch.js`: which note is sung; `js/singer.js`: note lane, microphone, score
+- `js/backdrop.js`: backgrounds
 - `js/app.js`: server address, song grid, queue, keys
 
 Root is only used to read the optional `/var/lib/webosbrew/nightingale.json`,
@@ -39,19 +41,26 @@ scp index.html style.css appinfo.json tvtje:/media/developer/apps/usr/palm/appli
 scp js/*.js tvtje:/media/developer/apps/usr/palm/applications/nl.arnolderuiter.nightingale/js/
 ```
 
-Then close and reopen the app. CDP: `ssh -L 19998:localhost:9998 tvtje`.
+Then close and reopen the app. Changes to `appinfo.json` only count after a real
+install: build the ipk and use `appInstallService/dev/install` (see
+`../cwa-client-webos/AGENTS.md`). CDP: `ssh -L 19998:localhost:9998 tvtje`.
 
 ## Choices
 
 - Web Audio instead of two `<audio>` elements: music and singer stay exactly
   aligned, and the lyrics get an exact clock.
 - The music starts as soon as it is loaded; the singer's track joins later.
-- The backdrop is the cover drawn at 32 x 18 and stretched. A CSS blur costs frames.
+- OLED: nothing may stay still for long. The screens shift every 30 seconds
+  (`shift`), the player's title and bar hide after 5 seconds, and everything fades
+  after a minute without a button press unless a song plays (`awake`).
+- `disableBackHistoryAPI` is on, so Back arrives as key 461 and `back()` decides.
+- The notes come from the separated vocals, found in a worker on the TV: about 3
+  seconds for a song of 4 minutes.
 - The phone remote is Nightingale's own page. It works because `player.js`
   publishes the same status, progress and options as Nightingale's player.
-- An installed app is a secure context on webOS, so `navigator.mediaDevices`
-  exists without https. Scoring could be built on that. Without a USB microphone
-  plugged in, the TV lists no audio input; with one is untested.
+- An installed app is a secure context on webOS, so `getUserMedia` works without
+  https. With only the remote's microphone it answers `NotFoundError`; a USB
+  microphone is untested. `LATENCY` in `singer.js` is a guess until then.
 
 ## Rules
 

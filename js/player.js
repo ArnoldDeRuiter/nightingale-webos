@@ -1,14 +1,14 @@
 // Plays one song: the music and the original singer as two exactly aligned tracks, and the lyrics on top.
 var Player = (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var context = null, guideGain = null;
+  var context = null, guideGain = null, output = null;
   var guide = 0, lastGuide = 0.3;
   var song = null, load = 0;             // load: a newer song makes older downloads do nothing
   var music = null, vocals = null, sources = [];
   var offset = 0, startedAt = 0, playing = false, finished = false;
   var lines = [], shown = -1, words = [], frame = 0, countdown = "";
   var published = 0, quiet = null;
-  var hooks = { ended: function () {}, hasNext: function () { return false; } };
+  var hooks = { started: function () {}, ended: function () {}, hasNext: function () { return false; } };
 
   function audio() {
     if (!context) {
@@ -16,6 +16,9 @@ var Player = (function () {
       guideGain = context.createGain();
       guideGain.gain.value = guide;
       guideGain.connect(context.destination);
+      output = context.createGain();
+      output.connect(context.destination);
+      Backdrop.connect(output);
     }
     return context;
   }
@@ -50,9 +53,10 @@ var Player = (function () {
   function start(at) {
     stopSources();
     offset = Math.max(0, Math.min(at, duration()));
-    startedAt = connect(music, context.destination, offset);
+    startedAt = connect(music, output, offset);
     if (vocals) connect(vocals, guideGain, offset);
     playing = true;
+    hooks.started();
   }
 
   function decode(path) {
@@ -116,6 +120,8 @@ var Player = (function () {
     while (index < lines.length && lines[index].end + 0.25 < now) index++;
     if (index !== shown) showLine(index);
     showCountdown(lines[index] && music ? lines[index].start - now : 0);
+    Singer.draw(now, playing);
+    Backdrop.draw();
     words.forEach(function (word) {
       var filled = now >= word.end ? 1 : now <= word.start ? 0 : (now - word.start) / (word.end - word.start);
       if (filled === word.filled) return;
@@ -123,6 +129,8 @@ var Player = (function () {
       word.element.style.backgroundPosition = (100 - filled * 100) + "% 0";
     });
     if (Date.now() - published > 1000) {
+      // The score shows itself for 4 of every 20 seconds.
+      $("score").classList.toggle("show", now % 20 < 4);
       $("elapsed").textContent = time(now);
       $("played").style.transform = "scaleX(" + (duration() ? now / duration() : 0) + ")";
       publishProgress();
@@ -163,8 +171,7 @@ var Player = (function () {
     Api.publish("set_playback_options", {
       guideVolume: guide, guideAvailable: !!song && !song.no_stems, multiplayer: false,
       micEnabled: false, micMonitorEnabled: false, selectedMicId: null, microphones: [],
-      // The phone hides the singer's volume when there is no theme.
-      themes: [{ key: "cover", label: "Cover" }], themeKey: "cover",
+      themes: Backdrop.styles, themeKey: Backdrop.current(),
       flavors: [], flavorKey: "", flavorAvailable: false
     });
   }
@@ -185,6 +192,7 @@ var Player = (function () {
     publishStatus();
     draw();
     audio().resume();
+    Singer.open(audio());
     var hash = { fileHash: song.file_hash };
     var current = function () { return mine === load; };
     Api.command("load_transcript", hash).then(function (transcript) {
@@ -213,6 +221,7 @@ var Player = (function () {
           if (!current() || !voice) return;
           vocals = voice;
           if (playing) connect(vocals, guideGain, position());
+          return Pitch.notes(voice).then(function (notes) { if (current()) Singer.setNotes(notes); });
         }, function () {});
       });
     }).catch(function (error) {
@@ -227,6 +236,8 @@ var Player = (function () {
     song = music = vocals = null;
     lines = []; words = []; shown = -1; countdown = "";
     offset = 0; playing = finished = false;
+    Singer.reset();
+    if (!silent) Singer.close();
     ["line", "next", "countdown", "status"].forEach(function (id) { $(id).textContent = ""; });
     if (!silent) publishStatus();
   }
@@ -277,7 +288,7 @@ var Player = (function () {
 
   return {
     hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, setGuide: setGuide,
-    publishStatus: publishStatus,
+    publishStatus: publishStatus, publishOptions: publishOptions,
     toggle: function () { if (playing) pause(); else resume(); },
     skip: function (seconds) { seek(position() + seconds); },
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
@@ -285,6 +296,7 @@ var Player = (function () {
     toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },
     changeGuide: function (step) { setGuide(guide + step); },
     active: function () { return !!song; },
+    playing: function () { return playing; },
     finished: function () { return finished; }
   };
 })();

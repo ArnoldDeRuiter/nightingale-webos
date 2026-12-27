@@ -5,16 +5,38 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, HOLD_MS = 600;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, HOLD_MS = 600, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], queue = [], cards = [], focus = 0, signature = "";
-  var nextTimer = null, toastTimer = null, holdTimer = null;
+  var nextTimer = null, toastTimer = null, holdTimer = null, idleTimer = null, shifts = 0;
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
   function show(name) {
     screen = name;
     ["connect", "library", "player"].forEach(function (id) { $(id).hidden = id !== name; });
+    Backdrop.playing(name === "player");
+  }
+
+  // ---- OLED care
+
+  function idle() { document.body.classList.add("idle"); $("remote").hidden = true; }
+
+  // Call on every sign of life. True when it woke the screen up: that button press then does nothing else.
+  function awake() {
+    var was = document.body.classList.contains("idle");
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function check() {
+      if (Player.playing()) idleTimer = setTimeout(check, IDLE_MS); else idle();
+    }, IDLE_MS);
+    return was;
+  }
+
+  function shift() {
+    var angle = ++shifts * 2.4;          // never the same place twice in a row
+    document.body.style.setProperty("--x", Math.round(18 * Math.cos(angle)) + "px");
+    document.body.style.setProperty("--y", Math.round(12 * Math.sin(angle)) + "px");
   }
 
   function toast(text) {
@@ -145,7 +167,6 @@
         if (item.song.album_art_path) {
           item.image = new Image();
           item.image.loading = "lazy";
-          item.image.onload = function () { if (cards[focus] === item) backdrop(item); };
           item.image.onerror = function () { card.removeChild(item.image); item.image = null; };
           item.image.src = Api.file(item.song.album_art_path);
           card.appendChild(item.image);
@@ -198,15 +219,42 @@
 
   function runMenu() { if (menu === 0) toggleRemote(); else showSetup(); }
 
+  // Lights in the strongest colours of the cover, or in the colour of the tile without one.
   function backdrop(item) {
-    var canvas = $("backdrop"), paint = canvas.getContext("2d");
-    if (item.image && item.image.complete && item.image.naturalWidth) {
-      paint.imageSmoothingQuality = "high";
-      paint.drawImage(item.image, 0, 0, item.image.naturalWidth, item.image.naturalHeight, 0, -7, 32, 32);
-    } else {
-      paint.fillStyle = item.song ? "hsl(" + hue(item.song.artist) + ", 42%, 34%)" : "#3a3260";
-      paint.fillRect(0, 0, 32, 18);
+    if (!item.song) return Backdrop.setColors(["#8a6a1c", "#3a3260", "#5b4a86"]);
+    var base = hue(item.song.artist);
+    var plain = [0, 40, -50].map(function (turn) { return "hsl(" + (base + turn + 360) % 360 + ", 42%, 38%)"; });
+    if (item.colors) return Backdrop.setColors(item.colors);
+    Backdrop.setColors(plain);
+    if (!item.song.album_art_path || item.colors === null) return;
+    item.colors = null;                  // asked for once
+    fetch(Api.file(item.song.album_art_path)).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (image) {
+      item.colors = strongest(image) || plain;
+      if (cards[focus] === item) Backdrop.setColors(item.colors);
+    }).catch(function () { item.colors = plain; });
+  }
+
+  function strongest(image) {
+    var canvas = document.createElement("canvas"), size = 32, bins = [], i;
+    canvas.width = canvas.height = size;
+    var paint = canvas.getContext("2d");
+    paint.drawImage(image, 0, 0, size, size);
+    var data = paint.getImageData(0, 0, size, size).data;
+    for (i = 0; i < 18; i++) bins.push(0);
+    for (i = 0; i < data.length; i += 4) {
+      var r = data[i], g = data[i + 1], b = data[i + 2], max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+      if (d < 40) continue;
+      var h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      bins[Math.floor(h * 3) % 18] += d;
     }
+    var order = bins.map(function (weight, i) { return i; }).sort(function (a, b) { return bins[b] - bins[a]; });
+    if (bins[order[0]] < 4000) return null;   // black and white
+    var picked = [order[0]];
+    order.forEach(function (bin) {
+      var apart = picked.every(function (p) { var gap = Math.abs(p - bin); return Math.min(gap, 18 - gap) >= 2; });
+      if (picked.length < 3 && apart && bins[bin] > bins[order[0]] * 0.08) picked.push(bin);
+    });
+    return picked.map(function (bin) { return "hsl(" + (bin * 20 + 10) + ", 62%, 40%)"; });
   }
 
   function select() {
@@ -240,6 +288,7 @@
   function play(song) {
     clearInterval(nextTimer);
     $("remote").hidden = true;
+    awake();
     show("player");
     cards.forEach(function (item) { if (item.song && item.song.file_hash === song.file_hash) backdrop(item); });
     Player.play(song);
@@ -265,14 +314,15 @@
     refresh();
   }
 
+  Player.hooks.started = awake;
   Player.hooks.hasNext = function () { return queue.length > 0; };
   Player.hooks.ended = function () {
-    if (!queue.length) return leave();
+    var score = Singer.score(), result = score === null ? "" : "Score: " + score + "\n";
+    if (!queue.length && !result) return leave();
     var left = NEXT_SECONDS;
     function tick() {
-      if (!queue.length) return leave();
-      if (left === 0) return playNext();
-      $("status").textContent = "Next: " + queue[0].song.title + "\n" + left;
+      if (left === 0) return playNext();   // back to the songs when the queue is empty
+      $("status").textContent = result + (queue.length ? "Next: " + queue[0].song.title + "\n" + left : "");
       left--;
     }
     ["line", "next", "countdown"].forEach(function (id) { $(id).textContent = ""; });
@@ -311,6 +361,7 @@
     if (control.type === "seek") Player.seek(control.positionMs / 1000);
     if (control.type === "skip-intro") Player.skipIntro();
     if (control.type === "skip-outro") Player.skipOutro();
+    if (control.type === "select-theme") { Backdrop.select(control.key); Player.publishOptions(); }
     if (control.type === "set-guide-volume") Player.setGuide(control.volume);
   });
 
@@ -322,6 +373,17 @@
     if (code === KEY.UP || (code === KEY.LEFT && document.activeElement === button)) input.focus();
     // Holding OK on the previous screen must not submit the form that replaces it.
     if (code === KEY.OK && event.repeat) event.preventDefault();
+  }
+
+  // OK does its normal work when it is released, because holding it does something else.
+  function hold(action) {
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(function () { holdTimer = null; action(); }, HOLD_MS);
+  }
+
+  function nextBackground() {
+    toast("Background: " + Backdrop.next());
+    Player.publishOptions();
   }
 
   function libraryKeys(code, event) {
@@ -339,11 +401,7 @@
     // Down on the row above a short last row goes to its last song.
     if (code === KEY.DOWN) setFocus(Math.floor(focus / COLUMNS) < Math.floor((cards.length - 1) / COLUMNS) ? Math.min(focus + COLUMNS, cards.length - 1) : focus);
     if (code === KEY.PLAY) select();
-    // OK plays when it is released, because holding it adds the song to the queue.
-    if (code === KEY.OK && !event.repeat) {
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(function () { holdTimer = null; addToQueue(); }, HOLD_MS);
-    }
+    if (code === KEY.OK && !event.repeat) hold(addToQueue);
     if (code === KEY.GREEN && !event.repeat) addToQueue();
     if (code === KEY.YELLOW) showSetup();
   }
@@ -353,7 +411,7 @@
       if (code === KEY.OK && !event.repeat) playNext();
       return;
     }
-    if (code === KEY.OK && !event.repeat) Player.toggle();
+    if (code === KEY.OK && !event.repeat) hold(nextBackground);
     if (code === KEY.PLAY) Player.resume();
     if (code === KEY.PAUSE) Player.pause();
     if (code === KEY.STOP) leave();
@@ -377,6 +435,7 @@
 
   document.addEventListener("keydown", function (event) {
     var code = event.keyCode;
+    if (awake()) { event.preventDefault(); return; }
     if (code === KEY.BACK || code === KEY.ESC) { event.preventDefault(); if (!event.repeat) back(); return; }
     if (screen === "connect") return setupKeys(code, event);
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
@@ -389,7 +448,9 @@
     if (event.keyCode !== KEY.OK || !holdTimer) return;
     clearTimeout(holdTimer);
     holdTimer = null;
-    if (screen === "library" && $("remote").hidden) select();
+    if (!$("remote").hidden) return;
+    if (screen === "library") select();
+    if (screen === "player") Player.toggle();
   });
 
   Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, index) {
@@ -406,6 +467,9 @@
   // webOS freezes an app that is not on the screen.
   document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); });
   setInterval(refresh, 30000);
+  setInterval(shift, SHIFT_MS);
+  document.addEventListener("mousemove", awake);
+  awake();
 
   show("connect");
   readConfig(function (configured) {

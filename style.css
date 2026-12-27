@@ -86,7 +86,12 @@ footer b { margin-right: 10px; color: #fff; }
 #line.long { font-size: 74px; line-height: 92px; }
 .word { color: transparent; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(90deg, #ffd166 50%, #fff 50%); background-size: 200% 100%; background-position: 100% 0; }
 .word.sung { background-position: 0 0; }
+#line.turn0 .word { background-image: linear-gradient(90deg, #ffb52e 50%, #ffe9b8 50%); }
+#line.turn1 .word { background-image: linear-gradient(90deg, #35b3ff 50%, #c9edff 50%); }
+#line.turn2 .word { background-image: linear-gradient(90deg, #8fe388 50%, #fff 50%); }
 #next { min-height: 76px; margin-top: 30px; font-size: 54px; line-height: 76px; color: rgba(255, 255, 255, .62); }
+#next.turn0 { color: rgba(255, 209, 102, .8); }
+#next.turn1 { color: rgba(111, 211, 255, .8); }
 #status { position: absolute; left: 90px; top: 520px; width: 1740px; text-align: center; font-size: 48px; line-height: 70px; white-space: pre-line; }
 #player footer { position: absolute; left: 90px; bottom: 48px; width: 1740px; font-size: 28px; color: #d8d4ec; }
 #controls { margin-bottom: 26px; }

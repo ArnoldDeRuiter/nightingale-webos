@@ -6,7 +6,7 @@ var Player = (function () {
   var song = null, load = 0;             // load: a newer song makes older downloads do nothing
   var music = null, vocals = null, sources = [];
   var offset = 0, startedAt = 0, playing = false, finished = false;
-  var lines = [], shown = -1, words = [], frame = 0, countdown = "";
+  var lines = [], turns = null, shown = -1, words = [], frame = 0, countdown = "";
   var published = 0, quiet = null;
   var hooks = { started: function () {}, ended: function () {}, failed: function () {}, hasNext: function () { return false; } };
 
@@ -91,8 +91,10 @@ var Player = (function () {
     $("line").textContent = "";
     words = [];
     $("next").textContent = lines[index + 1] ? lines[index + 1].text : "";
+    $("next").className = turns && lines[index + 1] ? "turn" + turns[index + 1] : "";
     if (!line) return;
     $("line").className = line.text.length > 30 ? "long" : "";
+    if (turns) $("line").classList.add("turn" + turns[index]);
     line.words.forEach(function (word, i) {
       if (i && line.spaced) $("line").appendChild(document.createTextNode(" "));
       var element = document.createElement("span");
@@ -178,7 +180,16 @@ var Player = (function () {
 
   // ---- Actions
 
-  function singers() { return localStorage.getItem("singers") === "2" ? 2 : 1; }
+  // "1", "2", or "turns": two singers who each have their own lines.
+  function mode() { return localStorage.getItem("singers") || "1"; }
+  function singers() { return mode() === "1" ? 1 : 2; }
+
+  function setTurns() {
+    turns = mode() === "turns" && lines.length ? Turns.divide(lines) : null;
+    Singer.setTurns(lines, turns);
+    shown = -1;
+  }
+
 
   function play(next, key) {
     stop(true);
@@ -203,7 +214,7 @@ var Player = (function () {
       lines = transcript.segments.filter(function (line) { return line.words && line.words.length; }).map(function (line) {
         return { start: line.start, end: line.end, text: line.text.trim(), words: line.words, spaced: spaced };
       });
-      shown = -1;
+      setTurns();
     }).catch(function () {
       if (current()) $("next").textContent = "No lyrics for this song";
     });
@@ -238,11 +249,28 @@ var Player = (function () {
           vocals = voice;
           if (playing) connect(vocals, guideGain, position());
           if (Singer.hasNotes()) return;
-          return Pitch.notes(voice).then(function (notes) { if (current()) Singer.setNotes(notes); });
+          return Pitch.notes(voice).then(function (notes) {
+            if (!current()) return;
+            Singer.setNotes(notes);
+            if (notes.length) Range.keepSong(song.file_hash, notes, song.key_offset);
+          });
         }, function () {});
       });
     }).catch(function (error) {
       if (current()) $("status").textContent = "This song does not play\n" + error.message;
+    });
+  }
+
+  // The notes of a song, for Range. The first time the singer's track has to be fetched.
+  function notesOf(song) {
+    var known = Range.song(song.file_hash);
+    if (known) return Promise.resolve(known);
+    return Api.command("get_audio_paths", { fileHash: song.file_hash }).then(function (paths) {
+      if (!paths.vocals) throw new Error("The notes of this song are not known");
+      return decode(paths.vocals);
+    }).then(Pitch.notes).then(function (notes) {
+      if (!notes.length) throw new Error("The notes of this song are not known");
+      return Range.keepSong(song.file_hash, notes, song.key_offset);
     });
   }
 
@@ -265,7 +293,7 @@ var Player = (function () {
     cancelAnimationFrame(frame);
     stopSources();
     song = music = vocals = null;
-    lines = []; words = []; shown = -1; countdown = "";
+    lines = []; turns = null; words = []; shown = -1; countdown = "";
     offset = 0; playing = finished = false;
     Singer.reset();
     if (!silent) Singer.close();
@@ -324,10 +352,10 @@ var Player = (function () {
     skip: function (seconds) { seek(position() + seconds); },
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
     skipOutro: function () { if (song && music && !finished) finish(); },
-    singers: singers,
+    singers: mode, notesOf: notesOf,
     toggleSingers: function () {
-      localStorage.setItem("singers", singers() === 1 ? 2 : 1);
-      if (song) Singer.open(audio(), singers());
+      localStorage.setItem("singers", { 1: "2", 2: "turns" }[mode()] || "1");
+      if (song) { setTurns(); Singer.open(audio(), singers()); }
     },
     toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },
     song: function () { return song; },

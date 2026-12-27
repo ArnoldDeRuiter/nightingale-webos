@@ -306,6 +306,7 @@
     if (!result) return done();
     function next() { closeSheet(); $("singer").hidden = true; askSingers(results.slice(1), song, done); }
     function save(name) {
+      Range.add(name, result.heard);
       results.slice(1).forEach(function (other) { other.taken = (result.taken || []).concat(name); });
       closeSheet();
       Api.command("add_score", { songHash: song.file_hash, score: result.score, profile: name }).then(function () {
@@ -789,23 +790,44 @@
   function text(value) { return function () { return value; }; }
 
   function singersItem() {
-    return { label: function () { return "Singers: " + Player.singers(); }, stay: true, run: Player.toggleSingers };
+    return { label: function () { return "Singers: " + (Player.singers() === "turns" ? "2, taking turns" : Player.singers()); }, stay: true, run: Player.toggleSingers };
   }
 
-  var KEY_STEPS = 5;
+  var KEY_STEPS = Range.MAX;
 
   function keyName(steps) { return steps ? Math.abs(steps) + (steps < 0 ? " lower" : " higher") : "original"; }
 
   // Half notes down or up. Nothing changes before the last button: making the new sound takes the server some seconds.
   function keyItem(song, done) {
-    return { label: function () { return "Key: " + keyName(song.key_offset); }, run: function () {
-      var steps = song.key_offset;
-      openSheet([
-        { label: text("Lower"), stay: true, run: function () { steps = Math.max(-KEY_STEPS, steps - 1); } },
-        { label: text("Higher"), stay: true, run: function () { steps = Math.min(KEY_STEPS, steps + 1); } },
-        { label: function () { return "Use key: " + keyName(steps); }, run: function () { done(steps); } }
-      ]);
-    } };
+    return { label: function () { return "Key: " + keyName(song.key_offset); }, run: function () { keySheet(song, song.key_offset, done); } };
+  }
+
+  // singer: whose best key this is, when it is a suggestion.
+  function keySheet(song, steps, done, singer) {
+    var best = steps;
+    var items = [
+      { label: text("Lower"), stay: true, run: function () { steps = Math.max(-KEY_STEPS, steps - 1); } },
+      { label: text("Higher"), stay: true, run: function () { steps = Math.min(KEY_STEPS, steps + 1); } },
+      { label: function () { return "Use key: " + keyName(steps) + (singer && steps === best ? ", best for " + singer : ""); }, run: function () { done(steps); } }
+    ];
+    var names = Range.names();
+    if (names.length) items.push({ label: text(names.length > 1 ? "Key for a singer" : "Key for " + names[0]), run: function () {
+      if (names.length === 1) return suggestKey(song, names[0], done);
+      openSheet(names.map(function (name) { return { label: text(name), run: function () { suggestKey(song, name, done); } }; }));
+    } });
+    openSheet(items);
+  }
+
+  // Shows the key that suits this singer; it is only used after OK.
+  function suggestKey(song, name, done) {
+    var from = screen, at = focus;
+    toast("Listening to the song…");
+    Player.notesOf(song).then(function (notes) {
+      if (sheet || screen !== from || focus !== at || (from === "player" && (Player.song() !== song || Player.playing()))) return;
+      $("toast").classList.remove("show");
+      keySheet(song, Range.steps(notes, Range.of(name)), done, name);
+      focusSheet(2);
+    }).catch(function (error) { toast(error.message); });
   }
 
   function changeKey(song, steps) {

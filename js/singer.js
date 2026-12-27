@@ -10,10 +10,12 @@ var Singer = (function () {
   var streams = [], inputs = [], small = new Float32Array(1024);
   var wanted = 1, attempt = 0, opening = false, context = null;
   var singers = [], passed = [], last = 0;
+  var lines = [], places = null, owners = null;   // when two singers take turns: who has which line, and which note
 
   function reset() {
     notes = []; passed = []; last = first = 0;
-    singers = [0, 1].map(function () { return { trail: [], earned: [] }; });
+    lines = []; places = owners = null;
+    singers = [0, 1].map(function () { return { trail: [], earned: [], heard: {} }; });
     $("score").textContent = "";
     $("lane").getContext("2d").clearRect(0, 0, WIDTH, HEIGHT);
   }
@@ -25,7 +27,19 @@ var Singer = (function () {
     var low = sorted[Math.floor(sorted.length * 0.04)], high = sorted[Math.floor(sorted.length * 0.96)];
     middle = (low + high) / 2;
     span = Math.max(12, high - low + 3);
+    owners = places && Turns.owners(notes, lines, places);
   }
+
+  // list: a place for every line, or nothing when everybody sings everything.
+  function setTurns(all, list) {
+    lines = all;
+    places = list;
+    owners = places && Turns.owners(notes, lines, places);
+  }
+
+  function sings(place, index) { return !owners || owners[index] === place || owners[index] === Turns.BOTH; }
+
+  function own(place, list) { return list.filter(function (value, index) { return sings(place, index); }); }
 
   function transpose(steps) {
     setNotes(notes.map(function (n) { return { start: n.start, end: n.end, note: n.note + steps }; }));
@@ -163,11 +177,16 @@ var Singer = (function () {
       var at = now - voice.latency, index = noteAt(at), target = notes[index];
       var singer = singers[i], trail = singer.trail, sung = voice.note(), good = 0;
       if (voice.name) singer.name = voice.name;
+      if (target && !sings(i, index)) sung = 0;
       if (target && sung) {
+        // Where this voice would sing the note, for the key that suits it.
+        var reach = Math.round(near(target.note, sung)), heard = singer.heard[reach] = singer.heard[reach] || [0, 0];
         sung = near(sung, target.note);
         var off = Math.abs(sung - target.note);
         good = off <= 1 ? 1 : off <= 2 ? 0.5 : 0;
         singer.earned[index] = (singer.earned[index] || 0) + step * good;
+        heard[0] += step;
+        if (good) heard[1] += step;
       } else if (sung) sung = near(sung, trail.length && trail[trail.length - 1].note || middle);
       trail.push({ at: at, note: sung, good: good });
       while (trail.length && (trail[0].at < at - BEFORE || trail[0].at > at)) trail.shift();
@@ -176,14 +195,13 @@ var Singer = (function () {
   }
 
   function showScore(sing) {
-    var time = sum(passed);
-    if (!time) return;
+    if (!sum(passed)) return;
     $("score").textContent = "";
     sing.forEach(function (voice, i) {
       if (!voice) return;
-      var element = document.createElement("span");
+      var element = document.createElement("span"), time = sum(own(i, passed));
       element.style.color = COLORS[i][0];
-      element.textContent = Math.min(100, Math.round(100 * sum(singers[i].earned) / time));
+      element.textContent = time ? Math.min(100, Math.round(100 * sum(singers[i].earned) / time)) : "–";
       $("score").appendChild(element);
     });
   }
@@ -211,9 +229,11 @@ var Singer = (function () {
     while (first < notes.length && notes[first].end < now - BEFORE - 1) first++;
     for (var i = first; i < notes.length && notes[i].start < now + AFTER; i++) {
       var note = notes[i], active = now >= note.start && now <= note.end;
-      paint.fillStyle = active ? "#fff" : note.end < now ? "rgba(255, 255, 255, .28)" : "rgba(255, 255, 255, .62)";
+      paint.fillStyle = owners && COLORS[owners[i]] ? COLORS[owners[i]][0] : "#fff";
+      paint.globalAlpha = active ? 1 : note.end < now ? 0.28 : 0.62;
       bar(paint, x0 + (note.start - now) * scale, x0 + (note.end - now) * scale - 3, y(note.note) - 10, 20);
     }
+    paint.globalAlpha = 1;
     singers.forEach(function (singer, i) {
       singer.trail.forEach(function (point) {
         if (!point.note) return;
@@ -239,12 +259,12 @@ var Singer = (function () {
   reset();
 
   return {
-    reset: reset, setNotes: setNotes, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw, open: openMicrophone, close: closeMicrophone,
+    reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw, open: openMicrophone, close: closeMicrophone,
     // Out of 1000 for the whole song, as Nightingale keeps them. Nobody is in it who did not sing.
     scores: function () {
-      var whole = notes.reduce(function (total, note) { return total + note.end - note.start; }, 0);
       return singers.map(function (singer, i) {
-        return { color: ["Yellow", "Blue"][i], name: singer.name, score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
+        var whole = own(i, notes).reduce(function (total, note) { return total + note.end - note.start; }, 0);
+        return { color: ["Yellow", "Blue"][i], name: singer.name, heard: singer.heard, score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
       }).filter(function (result) { return result.score >= 10 && sum(passed) > 5; });
     }
   };

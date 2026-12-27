@@ -9,7 +9,8 @@ Nightingale. Use at your own risk.
 - The notes of the song, and with a microphone your own voice on top and a score
 - [Your phone as microphone](#your-phone-as-microphone) for the score, without an app
 - One or two singers, and the best scores of every singer kept with the song
-- A song lower or higher, when it does not fit your voice
+- Two singers together, or [taking turns](#taking-turns), each in their own color
+- A song lower or higher, and the [key that suits your voice](#key)
 - Search the song list by title and artist, and sort it by title, artist, newest, not sung yet or high score
 - Names in the queue, and the top singers of the evening between two songs
 - Covers for songs that have none in their file
@@ -164,6 +165,11 @@ song, or in the pause screen, where it then goes on from the same spot. Nighting
 makes the new sound the first time and keeps it. The song stays in that key, also on
 Nightingale's web page, until you change it back.
 
+**Key for a singer**, in the same row, suggests the key that suits someone's voice. Nothing
+changes before you press OK. The app learns a voice from the notes you reach and miss: a
+name shows up there after about one song, once its score was saved, and the suggestion
+gets better with every song. What it learned stays on the TV, not on the server.
+
 ## Microphone
 
 The app uses a microphone as soon as the TV has one; the player's bottom line says
@@ -182,6 +188,14 @@ nothing is saved.
 **Singers: 1** changes to 2 with OK, before a song or in the pause screen, and stays
 that way. Two singers need two microphones, or one stereo box with a microphone on
 the left and one on the right. The first is yellow, the second blue.
+
+### Taking turns
+
+**Singers: 2, taking turns** divides the song: yellow lines are for the first singer, blue
+ones for the second, and white ones for both. Each score only counts your own lines and
+the shared ones. Songs do not say who sings what, so the app divides them itself: a few
+lines each, and the lines that come back most, usually the chorus, together. It is not the
+division of the original duet.
 
 ### Setting the address from a file (optional)
 

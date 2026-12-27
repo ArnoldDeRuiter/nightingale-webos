@@ -1,0 +1,58 @@
+# Nightingale (webOS)
+
+Unofficial app for rooted LG webOS TVs that opens your own
+[Nightingale](https://github.com/rzru/nightingale) karaoke server full screen.
+Not affiliated with Nightingale. Use at your own risk.
+
+> **Status:** tested in Chrome on a computer, not on a TV yet.
+
+## What you need
+
+- Nightingale running in its self-hosted web mode, for example in
+  [Docker](https://nightingale.cafe/docs/docker.html). The server does the
+  heavy work: separating the vocals and timing the lyrics.
+- A TV that can reach that server.
+
+## How it works
+
+Nightingale's player is a web page, so this app only opens it in the TV's own
+browser engine. On the first start it asks for the address of your server, such
+as `192.168.1.10:64448`, and remembers it. After that it opens the server by
+itself.
+
+- **Other server:** press OK while "Opening ..." is on the screen (2 seconds).
+- **Server does not answer:** the app shows the address screen again instead of
+  a browser error.
+
+## Microphone and scoring
+
+Playing songs with lyrics does not need a microphone. Scoring does, and it is
+untested on a TV:
+
+- The microphone has to be connected to the TV, and the TV has to accept it.
+- Browsers only allow a microphone on secure pages. On plain `http` Nightingale
+  probably reports that there is no microphone. Putting the server behind
+  `https` with a certificate the TV trusts solves that part.
+
+## Installing
+
+There is no release yet, so build it yourself:
+
+```sh
+./build.sh
+```
+
+This makes `nl.arnolderuiter.nightingale_<version>_all.ipk`, which you can
+sideload.
+
+Once there is a release, add this repository in Homebrew Channel under
+**Add repository**:
+
+```
+https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/repo.json
+```
+
+## License
+
+MIT. Nightingale itself is a separate project under GPL-3.0; none of its code
+or artwork is in this app.

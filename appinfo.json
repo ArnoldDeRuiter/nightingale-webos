@@ -1,0 +1,13 @@
+{
+    "id": "nl.arnolderuiter.nightingale",
+    "version": "0.1.0",
+    "vendor": "ArnoldDeRuiter",
+    "type": "web",
+    "main": "index.html",
+    "title": "Nightingale",
+    "icon": "icon.png",
+    "largeIcon": "icon.png",
+    "bgColor": "#141226",
+    "iconColor": "#141226",
+    "splashBackground": "splash.png"
+}

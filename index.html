@@ -35,6 +35,8 @@ input:focus, button:focus { border-color: #fff; }
   var KEY = "server";
   var CHANGE_MS = 2000;   // time to press OK before the server opens
   var TIMEOUT_MS = 8000;
+  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
+  var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var ENTER = 13, LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40;
 
   var opening = document.getElementById("opening");
@@ -43,6 +45,7 @@ input:focus, button:focus { border-color: #fff; }
   var connect = document.getElementById("connect");
   var error = document.getElementById("error");
   var attempt = 0;        // a newer attempt makes the older one do nothing
+  var current = null;
 
   function normalize(text) {
     text = text.trim();
@@ -101,22 +104,51 @@ input:focus, button:focus { border-color: #fff; }
     if (!opening.hidden) {
       if (event.keyCode === ENTER) {
         event.preventDefault();
-        showSetup(localStorage.getItem(KEY));
+        showSetup(current);
       }
       return;
     }
+    // Holding OK on the opening screen must not submit the form that replaces it.
+    if (event.keyCode === ENTER && event.repeat) event.preventDefault();
     if (event.keyCode === DOWN || (event.keyCode === RIGHT && input.selectionStart === input.value.length)) connect.focus();
     if (event.keyCode === UP || (event.keyCode === LEFT && document.activeElement === connect)) input.focus();
   });
 
-  var saved = localStorage.getItem(KEY);
-  if (saved) {
-    document.getElementById("address").textContent = "Opening " + saved;
-    opening.hidden = false;
-    open(saved, CHANGE_MS);
-  } else {
-    showSetup();
+  // The file survives a reinstall, unlike localStorage. Reading it needs root through Homebrew Channel;
+  // without that, or without the file, done(null) is called.
+  function readConfig(done) {
+    var finished = false;
+    function finish(address) {
+      if (finished) return;
+      finished = true;
+      done(address);
+    }
+    setTimeout(function () { finish(null); }, CONFIG_MS);
+    try {
+      var bridge = new PalmServiceBridge();
+      bridge.onservicecallback = function (message) {
+        try {
+          finish(normalize(JSON.parse(JSON.parse(message).stdoutString).server));
+        } catch (e) {
+          finish(null);
+        }
+      };
+      bridge.call("luna://org.webosbrew.hbchannel.service/exec", JSON.stringify({ command: "cat " + CONFIG_FILE }));
+    } catch (e) {
+      finish(null);
+    }
   }
+
+  readConfig(function (configured) {
+    current = configured || localStorage.getItem(KEY);
+    if (!current) {
+      showSetup();
+      return;
+    }
+    document.getElementById("address").textContent = "Opening " + current;
+    opening.hidden = false;
+    open(current, CHANGE_MS);
+  });
 })();
 </script>
 </body>

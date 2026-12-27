@@ -24,6 +24,19 @@ itself.
 - **Server does not answer:** the app shows the address screen again instead of
   a browser error.
 
+### Setting the address from a file (optional)
+
+The remembered address is gone when the app is uninstalled. To set it for good,
+put it in `/var/lib/webosbrew/nightingale.json` on the TV:
+
+```json
+{"server": "http://192.168.1.10:64448"}
+```
+
+The app reads this file on every start, through Homebrew Channel, which needs
+root. The file wins over the remembered address, so an address typed on the TV
+then only counts for that one time.
+
 ## Microphone and scoring
 
 Playing songs with lyrics does not need a microphone. Scoring does, and it is

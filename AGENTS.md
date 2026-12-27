@@ -7,7 +7,9 @@ access, CDP, and standing rules. This file covers what's specific to this repo.
 
 `type: web` Homebrew app (`nl.arnolderuiter.nightingale`): one page that asks
 for the address of a self-hosted Nightingale server, remembers it in
-`localStorage` and opens it. No background scripts and no root needed.
+`localStorage` and opens it. No background scripts. Root is only used to read
+the optional `/var/lib/webosbrew/nightingale.json`, which wins over
+`localStorage`; `../lgtv` (`ansible/site.yml`, section 7) writes that file.
 
 This repo is public: keep our own server address out of it.
 

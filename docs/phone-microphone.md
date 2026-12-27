@@ -16,8 +16,10 @@ Your phone becomes the microphone for the score. Nothing to install: it is a web
    [why](#why-does-my-phone-warn-me). Go on:
    - **iPhone (Safari):** Show Details, then "visit this website", then Visit Website.
    - **Android (Chrome):** Advanced, then Proceed.
-   - **Android (Firefox, IronFox):** Advanced, then accept the risk and continue. IronFox forgets
-     this and your name when you close it, so it asks again next time.
+   - **Android (Firefox):** Advanced, then accept the risk and continue.
+
+   Use Chrome, Firefox or Safari. IronFox is not supported: its privacy settings make it too
+   slow to follow your voice.
 4. Type your name. Your scores are saved under it, so use the same name all evening.
 5. Press **Sing** and allow the microphone.
 6. The button turns yellow or blue: that is your colour on the TV. Hold the phone close to

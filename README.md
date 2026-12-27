@@ -10,6 +10,7 @@ Nightingale. Use at your own risk.
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or on, as loud as you like from your phone
+- Prepare songs that are not ready yet, and request new ones (needs KaraokeDock)
 - A queue, and Nightingale's phone remote to fill it and control the TV
 
 Tested on webOS TV 10.3 (webOS 26), with Nightingale 1.5.0.
@@ -19,7 +20,7 @@ Tested on webOS TV 10.3 (webOS 26), with Nightingale 1.5.0.
 Nightingale running in its self-hosted web mode, for example in
 [Docker](https://nightingale.cafe/docs/docker.html), on an address the TV can
 reach. The server does the heavy work: separating the vocals and timing the
-lyrics. Adding and preparing songs is also done there, in a normal browser.
+lyrics.
 
 On the first start the app asks for the address of your server, such as
 `192.168.1.10:64448`, and remembers it.
@@ -50,8 +51,12 @@ The remembered address is gone when the app is uninstalled. To set it for good,
 put it in `/var/lib/webosbrew/nightingale.json` on the TV:
 
 ```json
-{"server": "http://192.168.1.10:64448"}
+{"server": "http://192.168.1.10:64448", "requests": "http://192.168.1.10:64450"}
 ```
+
+`requests` is optional: the address of [KaraokeDock](https://github.com/haggardj2/KaraokeDock)
+with [song requests through Lidarr](https://github.com/haggardj2/KaraokeDock/pull/16).
+With it, the app shows **Request a song**.
 
 The app reads this file on every start, through Homebrew Channel, which needs
 root. The file wins over the remembered address, so an address typed on the TV

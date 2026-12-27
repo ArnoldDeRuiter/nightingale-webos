@@ -39,12 +39,24 @@ input:focus, button:focus { border-color: #fff; }
 .card img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 .card .name { position: absolute; left: 24px; right: 24px; top: 24px; bottom: 24px; overflow: hidden; font-size: 40px; font-weight: bold; line-height: 48px; }
 .card .note { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px; background: rgba(15, 13, 30, .85); font-size: 26px; }
-.card.waiting img, .card.waiting .name { opacity: .4; }
+.card.waiting img { filter: brightness(.4); }
+.card.waiting .name { opacity: .4; }
 .card.queue { background: #ffd166; color: #1c1830; }
 .card.focus { transform: scale(1.07); box-shadow: 0 0 0 7px #fff; z-index: 1; }
 #library footer { position: absolute; left: 90px; bottom: 32px; font-size: 28px; color: #d8d4ec; }
 #library footer span { margin-right: 56px; }
 footer b { margin-right: 10px; color: #fff; }
+
+/* Requests */
+#request { padding: 56px 90px; }
+#request h1 { font-size: 64px; line-height: 80px; margin-bottom: 24px; }
+#wanted { width: 1740px; }
+#request-text { margin: 24px 0 16px; min-height: 44px; font-size: 32px; line-height: 44px; color: #d8d4ec; }
+.row { display: flex; align-items: center; height: 92px; margin-bottom: 10px; padding: 0 30px; border-radius: 14px; background: rgba(255, 255, 255, .1); font-size: 34px; }
+.row div { flex: 1; min-width: 0; margin-right: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row small { margin-left: 18px; font-size: 28px; color: #d8d4ec; }
+.row.focus { background: #fff; color: #1c1830; }
+.row.focus small { color: #4a4566; }
 
 /* Player */
 #player header { position: absolute; left: 90px; top: 56px; width: 1500px; }

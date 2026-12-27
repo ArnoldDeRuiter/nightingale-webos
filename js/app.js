@@ -2,13 +2,13 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = { OK: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ESC: 27, BACK: 461, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406, PLAY: 415, PAUSE: 19, STOP: 413, NEXT: 417 };
-  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
+  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
   var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
-  var songs = [], queue = [], cards = [], focus = 0, signature = "";
+  var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
   var nextTimer = null, toastTimer = null, idleTimer = null, shifts = 0;
   var sheet = null, choice = 0;   // the open row of choices, and the focused one
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
@@ -16,7 +16,7 @@
   function show(name) {
     closeSheet();
     screen = name;
-    ["connect", "library", "player"].forEach(function (id) { $(id).hidden = id !== name; });
+    ["connect", "library", "request", "player"].forEach(function (id) { $(id).hidden = id !== name; });
     Backdrop.playing(name === "player");
   }
 
@@ -71,7 +71,9 @@
       var bridge = new PalmServiceBridge();
       bridge.onservicecallback = function (message) {
         try {
-          finish(normalize(JSON.parse(JSON.parse(message).stdoutString).server));
+          var config = JSON.parse(JSON.parse(message).stdoutString);
+          Api.requests(normalize(config.requests || ""));
+          finish(normalize(config.server || ""));
         } catch (e) {
           finish(null);
         }
@@ -116,9 +118,11 @@
       Player.setGuide(saved === null ? results[2].guide_volume || 0 : Number(saved), false);
       Player.publishStatus();   // clears what a closed app left behind
       document.activeElement.blur();
+      $("menu").firstChild.hidden = !Api.canRequest();
       show("library");
       signature = "";
       setSongs(results[0]);
+      refresh();
     }).catch(function (error) {
       failed(error instanceof TypeError ? "No answer from " + address : address + " is not a Nightingale server");
     });
@@ -135,7 +139,26 @@
 
   function refresh() {
     if (screen !== "library") return;
-    Api.songs().then(setSongs).catch(function () {});
+    Promise.all([Api.songs(), Api.command("load_analysis_queue")]).then(function (results) {
+      preparing = results[1].entries;
+      setSongs(results[0]);
+    }).catch(function () {});
+  }
+
+  // "Queued", { Analyzing: 40 } or { Failed: "why" }; nothing for a song nobody asked to prepare.
+  function progress(song) {
+    var state = preparing[song.file_hash];
+    if (!state) return "Not ready yet";
+    if (state === "Queued") return "Waiting to be prepared";
+    return "Failed" in state ? "Preparing failed" : "Preparing " + state.Analyzing + "%";
+  }
+
+  function prepare() {
+    var song = cards[focus].song;
+    Api.command("enqueue", { target: { kind: "hashes", hashes: [song.file_hash] } }).then(function () {
+      toast("Nightingale prepares " + song.title);
+      refresh();
+    }).catch(function (error) { toast(error.message); });
   }
 
   function hue(text) {
@@ -147,7 +170,7 @@
   function render() {
     var items = songs.map(function (song) { return { song: song }; });
     if (queue.length) items.unshift({ queue: true });
-    var now = JSON.stringify([songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed, s.album_art_path]; }), queue.length, queue[0] && queue[0].id]);
+    var now = JSON.stringify([songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), s.album_art_path]; }), queue.length, queue[0] && queue[0].id]);
     if (now === signature) return;
     signature = now;
     var was = cards[focus];
@@ -177,7 +200,7 @@
           card.classList.add("waiting");
           var note = document.createElement("div");
           note.className = "note";
-          note.textContent = "Not ready yet";
+          note.textContent = progress(item.song);
           card.appendChild(note);
         }
       }
@@ -216,11 +239,13 @@
 
   function setMenu(index) {
     menu = index;
-    Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, i) { action.classList.toggle("focus", i === index); });
+    actions().forEach(function (action, i) { action.classList.toggle("focus", i === index); });
     if (cards[focus]) cards[focus].card.classList.toggle("focus", index < 0);
   }
 
-  function runMenu() { if (menu === 0) toggleRemote(); else showSetup(); }
+  function actions() { return Array.prototype.filter.call($("menu").children, function (action) { return !action.hidden; }); }
+
+  function runMenu() { [showRequests, toggleRemote, showSetup][Array.prototype.indexOf.call($("menu").children, actions()[menu])](); }
 
   // Lights in the strongest colours of the cover, or in the colour of the tile without one.
   function backdrop(item) {
@@ -333,6 +358,96 @@
     nextTimer = setInterval(tick, 1000);
   };
 
+  // ---- Requests
+
+  var STATUS = { new: "Waiting", searching: "Looking for it", downloading: "Downloading", preparing: "Making the karaoke version", ready: "Ready to sing", failed: "Failed" };
+  var rows = [], row = -1, found = false, asking = 0;   // row -1 is the search field
+
+  function showRequests() {
+    show("request");
+    $("wanted").value = "";
+    $("wanted").focus();
+    loadWishes("");
+  }
+
+  function setRow(index) {
+    row = index;
+    Array.prototype.forEach.call($("rows").children, function (element, i) { element.classList.toggle("focus", i === index); });
+    if (index < 0) $("wanted").focus(); else $("wanted").blur();
+  }
+
+  // Seven rows fit under the search field.
+  function setRows(list, areFound) {
+    var stay = areFound === found ? Math.min(row, Math.min(list.length, 7) - 1) : -1;
+    found = areFound;
+    rows = list.slice(0, 7);
+    $("rows").textContent = "";
+    rows.forEach(function (item, index) {
+      var element = document.createElement("div"), name = document.createElement("div"), artist = document.createElement("small"), state = document.createElement("small");
+      element.className = "row";
+      name.textContent = item.title;
+      artist.textContent = item.artist + (item.album ? " · " + item.album : "");
+      state.textContent = found ? "" : /^\d+%$/.test(item.detail || "%") ? STATUS[item.status] + " " + (item.detail || "") : item.detail;
+      name.appendChild(artist);
+      element.appendChild(name);
+      element.appendChild(state);
+      element.addEventListener("mousemove", function () { if (row !== index) setRow(index); });
+      element.addEventListener("click", function () { setRow(index); runRow(); });
+      $("rows").appendChild(element);
+    });
+    if (stay >= 0) setRow(stay); else row = -1;
+  }
+
+  // Leaves the text alone when message is not given.
+  function loadWishes(message) {
+    var mine = ++asking;
+    return Api.ask("").then(function (state) {
+      if (mine !== asking || screen !== "request") return;
+      setRows(state.wishes, false);
+      if (!state.enabled) message = "Song requests are switched off on the server";
+      else if (message === "") message = state.wishes.length ? "Requested earlier. OK on a song checks it now." : "Type a song and press OK";
+      if (message !== undefined) $("request-text").textContent = message;
+    }).catch(function () { if (mine === asking) $("request-text").textContent = "No answer from the request server"; });
+  }
+
+  function searchSongs() {
+    var text = $("wanted").value.trim(), mine = ++asking;
+    if (!text) return loadWishes("");
+    $("request-text").textContent = "Searching…";
+    Api.ask("/search?q=" + encodeURIComponent(text)).then(function (list) {
+      if (mine !== asking || screen !== "request") return;
+      setRows(list, true);
+      $("request-text").textContent = list.length ? "OK on a song requests it" : "No songs found";
+      if (list.length) setRow(0);
+    }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; });
+  }
+
+  function runRow() {
+    var item = rows[row], wasFound = found;
+    if (!item) return;
+    asking++;
+    $("request-text").textContent = "…";
+    var call = wasFound ? Api.ask("", { artist: item.artist, title: item.title, requestedBy: "TV" }) : Api.ask("/" + item.id + "/check", {});
+    call.then(function (result) {
+      if (wasFound) $("wanted").value = "";
+      return loadWishes(wasFound ? item.title + " is on its way. This can take a while." : result.message);
+    }).catch(function (error) { $("request-text").textContent = error.message; });
+  }
+
+  function requestKeys(code, event) {
+    if (code === KEY.OK) {
+      if (event.repeat) return event.preventDefault();
+      if (row < 0) return;               // the search field sends its form
+      event.preventDefault();
+      runRow();
+    }
+    if (code === KEY.DOWN && row < rows.length - 1) { event.preventDefault(); setRow(row + 1); }
+    if (code === KEY.UP && row >= 0) { event.preventDefault(); setRow(row - 1); }
+  }
+
+  $("search").addEventListener("submit", function (event) { event.preventDefault(); searchSongs(); });
+  setInterval(function () { if (screen === "request" && !found) loadWishes(); }, 10000);
+
   // ---- Phone remote
 
   function toggleRemote() {
@@ -431,7 +546,12 @@
   function songSheet() {
     var item = cards[focus];
     if (!item) return;
-    if (item.queue || !item.song.is_analyzed) return select();
+    if (item.queue) return select();
+    if (!item.song.is_analyzed) {
+      var state = preparing[item.song.file_hash];
+      if (state && !state.Failed) return toast(progress(item.song));
+      return openSheet([{ label: text("Prepare this song"), run: prepare }]);
+    }
     openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }]);
   }
 
@@ -451,8 +571,8 @@
   function libraryKeys(code, event) {
     var column = focus % COLUMNS;
     if (menu >= 0) {
-      if (code === KEY.LEFT) setMenu(0);
-      if (code === KEY.RIGHT) setMenu(1);
+      if (code === KEY.LEFT && menu) setMenu(menu - 1);
+      if (code === KEY.RIGHT && menu < actions().length - 1) setMenu(menu + 1);
       if (code === KEY.DOWN) setFocus(focus);
       if (code === KEY.OK && !event.repeat) runMenu();
       return;
@@ -491,6 +611,7 @@
     if (!$("remote").hidden) $("remote").hidden = true;
     else if (sheet && screen === "library") closeSheet();
     else if (screen === "player") leave();
+    else if (screen === "request") { document.activeElement.blur(); show("library"); setFocus(focus); refresh(); }
     else if (screen === "connect" && cards.length && !$("setup").hidden) { document.activeElement.blur(); show("library"); }
     else {
       var system = window.webOSSystem || window.PalmSystem;
@@ -503,6 +624,7 @@
     if (awake()) { event.preventDefault(); return; }
     if (code === KEY.BACK || code === KEY.ESC) { event.preventDefault(); if (!event.repeat) back(); return; }
     if (screen === "connect") return setupKeys(code, event);
+    if (screen === "request") return requestKeys(code, event);
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
     event.preventDefault();
     if (!$("remote").hidden) { if (code === KEY.OK && !event.repeat) toggleRemote(); return; }
@@ -510,8 +632,8 @@
     else if (screen === "library") libraryKeys(code, event); else playerKeys(code, event);
   });
 
-  Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, index) {
-    action.addEventListener("click", function () { setMenu(index); runMenu(); });
+  Array.prototype.forEach.call($("menu").children, function (action) {
+    action.addEventListener("click", function () { setMenu(actions().indexOf(action)); runMenu(); });
   });
 
   $("setup").addEventListener("submit", function (event) {
@@ -524,6 +646,7 @@
   // webOS freezes an app that is not on the screen.
   document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); });
   setInterval(refresh, 30000);
+  setInterval(function () { if (Object.keys(preparing).length) refresh(); }, 5000);
   setInterval(shift, SHIFT_MS);
   document.addEventListener("mousemove", awake);
   awake();

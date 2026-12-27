@@ -1,6 +1,7 @@
 // The Nightingale server: commands, files and live events. An installed app may call it directly, without CORS.
 var Api = (function () {
   var base = null;
+  var requests = null;    // KaraokeDock with song requests, when there is one
   var socket = null;
   var retry = null;
   var listeners = {};
@@ -49,6 +50,19 @@ var Api = (function () {
       listen();
     },
     file: function (path) { return base + "/api/asset?path=" + encodeURIComponent(path); },
+    // Song requests go to KaraokeDock, which finds the song and has Nightingale prepare it.
+    requests: function (address) { requests = address; },
+    canRequest: function () { return !!requests; },
+    ask: function (path, body) {
+      return fetch(requests + "/api/wishes" + path, body && {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      }).then(function (response) {
+        return response.json().then(function (result) {
+          if (!response.ok) throw new Error(result.error || "HTTP " + response.status);
+          return result;
+        });
+      });
+    },
     remote: function () { return fetch(base + "/api/remote").then(function (r) { return r.json(); }); },
     // Every song, a page at a time.
     songs: function () {

@@ -25,11 +25,20 @@
     <h1 id="focused-title"></h1>
     <p id="focused-artist"></p>
   </header>
-  <div id="menu"><div class="action">Phone remote</div><div class="action">Server</div></div>
+  <div id="menu"><div class="action">Request a song</div><div class="action">Phone remote</div><div class="action">Server</div></div>
   <div id="scroller"><div id="grid"></div></div>
   <footer>
     <span><b>OK</b> Play</span>
   </footer>
+</section>
+
+<section id="request" hidden>
+  <h1>Request a song</h1>
+  <form id="search">
+    <input id="wanted" type="text" maxlength="200" placeholder="Artist and title" autocomplete="off" autocapitalize="off" spellcheck="false">
+  </form>
+  <p id="request-text"></p>
+  <div id="rows"></div>
 </section>
 
 <section id="player" hidden>

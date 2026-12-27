@@ -1,0 +1,7 @@
+{
+  "name": "nightingale-phone-mic",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "qrcode": "1.5.4" }
+}

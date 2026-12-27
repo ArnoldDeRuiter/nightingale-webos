@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sing with your phone</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #141226; color: #fff; font: 20px/1.4 system-ui, sans-serif; text-align: center; }
+h1 { margin: 0; font-size: 28px; }
+p { margin: 0; min-height: 56px; max-width: 420px; color: #d8d4ec; }
+input { width: 100%; max-width: 360px; padding: 16px; border: 2px solid #5b4a86; border-radius: 12px; background: #2a2648; color: #fff; font: inherit; text-align: center; }
+button { width: 230px; height: 230px; border: 0; border-radius: 50%; background: #2a2648; color: #fff; font: bold 28px system-ui, sans-serif; box-shadow: 0 0 0 var(--ring, 0px) var(--color, #5b4a86); transition: box-shadow .08s; }
+.on button { background: var(--color); color: #141226; }
+</style>
+</head>
+<body>
+<h1>Sing with your phone</h1>
+<input id="name" maxlength="24" placeholder="Your name" autocomplete="nickname">
+<button id="sing">Sing</button>
+<p id="text">Hold the phone close to your mouth, like a microphone.</p>
+<script src="pitch.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var COLORS = ["#ffd166", "#6fd3ff"], NAMES = ["yellow", "blue"], EVERY_MS = 50;
+  var id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var stream = null, context = null, analyser = null, samples = null, small = new Float32Array(1024);
+  var timer = null, busy = false, lock = null, missed = 0;
+
+  $("name").value = localStorage.getItem("name") || "";
+
+  function stop(text) {
+    clearInterval(timer);
+    timer = null;
+    if (stream) stream.getTracks().forEach(function (track) { track.onended = null; track.stop(); });
+    if (context) context.close();
+    if (lock) lock.release().catch(function () {});
+    stream = context = lock = null;
+    document.body.className = "";
+    document.body.style.setProperty("--ring", "0px");
+    $("sing").textContent = "Sing";
+    $("name").disabled = false;
+    if (text) $("text").textContent = text;
+    navigator.sendBeacon("leave", JSON.stringify({ id: id }));
+  }
+
+  function awake() {
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (got) { lock = got; }).catch(function () {});
+  }
+
+  function start() {
+    var name = $("name").value.trim();
+    if (!name) { $("text").textContent = "Type your name first."; return $("name").focus(); }
+    if (!navigator.mediaDevices) { $("text").textContent = "This browser gives no microphone here. Open this page with https://."; return; }
+    localStorage.setItem("name", name);
+    $("name").blur();
+    context = new (window.AudioContext || window.webkitAudioContext)();
+    context.resume();
+    // Clean-up made for phone calls damages singing.
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (opened) {
+      stream = opened;
+      stream.getAudioTracks()[0].onended = function () { stop("The microphone stopped. Press Sing to go on."); };
+      analyser = context.createAnalyser();
+      analyser.fftSize = 4096;
+      samples = new Float32Array(4096);
+      context.createMediaStreamSource(stream).connect(analyser);
+      $("name").disabled = true;
+      $("sing").textContent = "Stop";
+      missed = 0;
+      awake();
+      timer = setInterval(listen, EVERY_MS);
+    }).catch(function (error) {
+      stop(error.name === "NotAllowedError" ? "Your browser did not allow the microphone. Allow it for this page and try again." : "No microphone found.");
+    });
+  }
+
+  function listen() {
+    if (busy) return;                       // slow Wi-Fi: skip old notes instead of queueing them
+    analyser.getFloatTimeDomainData(samples);
+    var energy = 0;
+    for (var i = 0; i < 1024; i++) {
+      small[i] = (samples[4 * i] + samples[4 * i + 1] + samples[4 * i + 2] + samples[4 * i + 3]) / 4;
+      energy += small[i] * small[i];
+    }
+    document.body.style.setProperty("--ring", Math.min(40, Math.round(Math.sqrt(energy / 1024) * 260)) + "px");
+    busy = true;
+    fetch("sing", { method: "POST", body: JSON.stringify({ id: id, name: $("name").value.trim(), note: Pitch.detect(small, 0, 1024, context.sampleRate / 4) }) }).then(function (response) {
+      return response.json().then(function (state) {
+        busy = false;
+        if (!timer) return;
+        if (!response.ok) return stop(state.error);
+        missed = 0;
+        document.body.className = "on";
+        document.body.style.setProperty("--color", COLORS[state.place]);
+        $("text").textContent = state.screens ? "You are " + NAMES[state.place] + " on the TV. Keep this page open." : "The TV app is not listening. Open Nightingale on the TV.";
+      });
+    }).catch(function () {
+      busy = false;
+      if (timer && ++missed === 20) $("text").textContent = "No connection. Use the same Wi-Fi as the TV.";
+    });
+  }
+
+  $("sing").addEventListener("click", function () { if (timer) stop("Hold the phone close to your mouth, like a microphone."); else if (!context) start(); });
+  $("name").addEventListener("keydown", function (event) { if (event.key === "Enter") start(); });
+  document.addEventListener("visibilitychange", function () { if (timer && !document.hidden) awake(); });
+  window.addEventListener("pagehide", function () { if (timer) stop(); });
+})();
+</script>
+</body>
+</html>

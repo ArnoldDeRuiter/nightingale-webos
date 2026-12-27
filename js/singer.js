@@ -3,6 +3,7 @@ var Singer = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var BEFORE = 1.6, AFTER = 4.4;         // seconds on the lane before and after now
   var LATENCY = 0.1;                     // a microphone hears you a little later
+  var PHONE_LATENCY = 0.15;              // and a phone still has to send it
   var WIDTH = 1740, HEIGHT = 250, MARGIN = 26;
   var notes = [], middle = 60, span = 14, first = 0;
   var COLORS = [["#ffd166", "#ff7a6b"], ["#6fd3ff", "rgba(111, 211, 255, .45)"]];   // on the note, and off it
@@ -40,7 +41,23 @@ var Singer = (function () {
 
   // ---- Microphone
 
-  function showMicrophone(text) { $("microphone").textContent = text.slice(0, 24); }
+  var microphone = "";
+
+  function showMicrophone(text) {
+    if (text !== undefined) microphone = text;
+    $("microphone").textContent = Phones.names().join(", ") || microphone.slice(0, 24);
+  }
+
+  // Who sings in place 0 and 1: a phone goes first, then the TV's own microphones. A phone replaces the only one.
+  function voices() {
+    var own = inputs.slice(), phones = Phones.names().length;
+    return [0, 1].map(function (place) {
+      if (Phones.name(place)) return { latency: PHONE_LATENCY, name: Phones.name(place), note: function () { return Phones.note(place); } };
+      if (phones && (wanted === 1 || phones === 2)) return null;
+      var input = own.shift();
+      return input ? { latency: LATENCY, note: function () { return listen(input); } } : null;
+    });
+  }
 
   function closeMicrophone() {
     attempt++;
@@ -130,17 +147,22 @@ var Singer = (function () {
 
   // Compares a few moments a second, about as often as the notes were measured.
   function judge(now) {
-    if (!inputs.length || Math.abs(now - last) < 0.04) return;
+    if (Math.abs(now - last) < 0.04) return;
+    var sing = voices();
+    if (!sing[0] && !sing[1]) return;
     var step = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY;
     // Sung again after going back: only the last time counts.
     if (now < last) [passed].concat(singers.map(function (singer) { return singer.earned; })).forEach(function (list) {
       while (list.length && notes[list.length - 1].end > at) list.pop();
     });
     last = now;
-    var index = noteAt(at), target = notes[index];
-    if (target) passed[index] = (passed[index] || 0) + step;
-    inputs.forEach(function (input, i) {
-      var singer = singers[i], trail = singer.trail, sung = listen(input), good = 0;
+    var current = noteAt(at);
+    if (current >= 0) passed[current] = (passed[current] || 0) + step;
+    sing.forEach(function (voice, i) {
+      if (!voice) return;
+      var at = now - voice.latency, index = noteAt(at), target = notes[index];
+      var singer = singers[i], trail = singer.trail, sung = voice.note(), good = 0;
+      if (voice.name) singer.name = voice.name;
       if (target && sung) {
         sung = near(sung, target.note);
         var off = Math.abs(sung - target.note);
@@ -150,17 +172,18 @@ var Singer = (function () {
       trail.push({ at: at, note: sung, good: good });
       while (trail.length && (trail[0].at < at - BEFORE || trail[0].at > at)) trail.shift();
     });
-    if (target) showScore();
+    if (current >= 0) showScore(sing);
   }
 
-  function showScore() {
+  function showScore(sing) {
     var time = sum(passed);
     if (!time) return;
     $("score").textContent = "";
-    inputs.forEach(function (input, i) {
+    sing.forEach(function (voice, i) {
+      if (!voice) return;
       var element = document.createElement("span");
       element.style.color = COLORS[i][0];
-      element.textContent = Math.round(100 * sum(singers[i].earned) / time);
+      element.textContent = Math.min(100, Math.round(100 * sum(singers[i].earned) / time));
       $("score").appendChild(element);
     });
   }
@@ -212,6 +235,7 @@ var Singer = (function () {
     navigator.mediaDevices.addEventListener("devicechange", function () { if (context && Player.active()) openMicrophone(context); });
   }
 
+  Phones.onChange(function () { showMicrophone(); });
   reset();
 
   return {
@@ -220,8 +244,8 @@ var Singer = (function () {
     scores: function () {
       var whole = notes.reduce(function (total, note) { return total + note.end - note.start; }, 0);
       return singers.map(function (singer, i) {
-        return { color: ["Yellow", "Blue"][i], score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
-      }).filter(function (result) { return result.score > 0 && sum(passed) > 5; });
+        return { color: ["Yellow", "Blue"][i], name: singer.name, score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
+      }).filter(function (result) { return result.score >= 10 && sum(passed) > 5; });
     }
   };
 })();

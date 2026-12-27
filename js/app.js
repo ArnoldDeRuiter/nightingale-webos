@@ -2,10 +2,10 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = { OK: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ESC: 27, BACK: 461, RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406, PLAY: 415, PAUSE: 19, STOP: 413, NEXT: 417 };
-  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://..."}
+  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://...", "phones": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, ASK_MS = 30000, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, PARTY_SECONDS = 12, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
@@ -13,13 +13,15 @@
   var filter = "";        // what the song list is searched for
   var nextTimer = null, toastTimer = null, idleTimer = null, shifts = 0;
   var sheet = null, choice = 0;   // the open row of choices, and the focused one
+  var names = {};         // who sings what is in the queue
+  var naming = {};        // what to do with the typed name of a new singer
   var asked = {};         // the question who sang
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
   function show(name) {
     closeSheet();
     closeFind();
-    $("singer").hidden = true;
+    $("singer").hidden = $("party").hidden = true;
     screen = name;
     ["connect", "library", "request", "player"].forEach(function (id) { $(id).hidden = id !== name; });
     Backdrop.playing(name === "player");
@@ -27,7 +29,7 @@
 
   // ---- OLED care
 
-  function idle() { document.body.classList.add("idle"); $("remote").hidden = true; }
+  function idle() { document.body.classList.add("idle"); $("remote").hidden = $("party").hidden = true; }
 
   // Call on every sign of life. True when it woke the screen up: that button press then does nothing else.
   function awake() {
@@ -64,6 +66,8 @@
 
   // The file survives a reinstall, unlike localStorage. Reading it needs root through Homebrew Channel;
   // without that, or without the file, done(null) is called.
+  try { names = JSON.parse(localStorage.getItem("names")) || {}; } catch (e) {}
+
   function readConfig(done) {
     var finished = false;
     function finish(address) {
@@ -78,6 +82,7 @@
         try {
           var config = JSON.parse(JSON.parse(message).stdoutString);
           Api.requests(normalize(config.requests || ""));
+          Phones.use(normalize(config.phones || ""));
           finish(normalize(config.server || ""));
         } catch (e) {
           finish(null);
@@ -136,10 +141,103 @@
   // ---- Songs
 
   function setSongs(list) {
-    songs = list.sort(function (a, b) {
-      return b.is_analyzed - a.is_analyzed || a.title.localeCompare(b.title);
-    });
+    songs = list;
+    remember();
+    sortSongs();
     render();
+  }
+
+  // ---- Order of the list
+
+  var SORTS = [["title", "A-Z"], ["artist", "artist"], ["new", "newest"], ["unsung", "not sung yet"], ["score", "high score"]];
+  var sort = Math.max(0, SORTS.map(function (item) { return item[0]; }).indexOf(localStorage.getItem("sort"))), seen = {};
+
+  // Nightingale does not tell when a song came in, so the app keeps when it first saw it.
+  function remember() {
+    var before = {}, now = Date.now();
+    try { before = JSON.parse(localStorage.getItem("seen")) || {}; } catch (e) {}
+    seen = {};
+    songs.forEach(function (song) { seen[song.file_hash] = before[song.file_hash] || now; });
+    if (songs.length) localStorage.setItem("seen", JSON.stringify(seen));
+  }
+
+  function sortSongs() {
+    var top = {}, kind = SORTS[sort][0];
+    profiles.scores.forEach(function (record) { top[record.song_hash] = Math.max(top[record.song_hash] || 0, record.score); });
+    function score(song) { return top[song.file_hash] || 0; }
+    songs.sort(function (a, b) {
+      return b.is_analyzed - a.is_analyzed ||
+        (kind === "artist" ? a.artist.localeCompare(b.artist) : kind === "new" ? seen[b.file_hash] - seen[a.file_hash] :
+          kind === "unsung" ? !!score(a) - !!score(b) : kind === "score" ? score(b) - score(a) : 0) ||
+        a.title.localeCompare(b.title);
+    });
+    $("sort-action").textContent = "Sort: " + SORTS[sort][1];
+  }
+
+  function nextSort() {
+    var stay = menu;
+    sort = (sort + 1) % SORTS.length;
+    localStorage.setItem("sort", SORTS[sort][0]);
+    sortSongs();
+    signature = "";           // also when the order stays the same
+    cards = [];
+    focus = 0;
+    render();
+    setMenu(stay);
+  }
+
+  // ---- Who sings what
+
+  function nameKey(entry) { return entry.id + "|" + entry.song.file_hash; }
+
+  function singerOf(entry) { return names[nameKey(entry)] || ""; }
+
+  function setName(entry, name) {
+    var kept = {};
+    queue.forEach(function (old) { if (singerOf(old)) kept[nameKey(old)] = singerOf(old); });
+    names = kept;
+    names[nameKey(entry)] = name;
+    localStorage.setItem("names", JSON.stringify(names));
+  }
+
+  // The singers Nightingale knows, and the phones that sing along now.
+  function allSingers() {
+    return profiles.profiles.concat(Phones.names().filter(function (name) { return profiles.profiles.indexOf(name) < 0; }));
+  }
+
+  function typeName(done, cancel) {
+    naming = { done: done, cancel: cancel };
+    $("singer").hidden = false;
+    $("singer-name").value = "";
+    $("singer-name").focus();
+  }
+
+  // The best of everybody who sang in the last hours.
+  function evening() {
+    var singers = {}, since = (Date.now() - EVENING_MS) / 1000;
+    profiles.scores.forEach(function (record) {
+      if (record.played_at < since) return;
+      var singer = singers[record.profile] = singers[record.profile] || { name: record.profile, score: -1, songs: 0 };
+      singer.songs++;
+      if (record.score > singer.score) { singer.score = record.score; singer.hash = record.song_hash; }
+    });
+    return Object.keys(singers).map(function (name) { return singers[name]; }).sort(function (a, b) { return b.score - a.score; });
+  }
+
+  function showParty() {
+    var list = evening().slice(0, 5);
+    $("party-rows").textContent = "";
+    list.forEach(function (singer, i) {
+      var row = document.createElement("div"), song = songs.filter(function (song) { return song.file_hash === singer.hash; })[0];
+      [i + 1 + ". " + singer.name, Math.round(singer.score / 10), (song ? song.title : "") + (singer.songs > 1 ? " · " + singer.songs + " songs" : "")].forEach(function (value) {
+        var cell = document.createElement("span");
+        cell.textContent = value;
+        row.appendChild(cell);
+      });
+      $("party-rows").appendChild(row);
+    });
+    $("party").hidden = !list.length;
+    return list.length;
   }
 
   function refresh() {
@@ -199,7 +297,7 @@
     if (!item) return;
     var scores = item.queue ? "" : best(item.song.file_hash);
     $("focused-title").textContent = item.queue ? "Play queue" : item.song.title;
-    $("focused-artist").textContent = item.queue ? "First: " + queue[0].song.title + " · " + queue[0].song.artist : item.song.artist + (scores && "  ★ " + scores);
+    $("focused-artist").textContent = item.queue ? "First: " + (singerOf(queue[0]) && singerOf(queue[0]) + " with ") + queue[0].song.title + " · " + queue[0].song.artist : item.song.artist + (scores && "  ★ " + scores);
   }
 
   // Asks who sang, one singer after the other. Without an answer the evening goes on and nothing is saved.
@@ -219,24 +317,24 @@
     var mine = asked = {};
     asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, ASK_MS); };
     asked.save = function (name) {
-      Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); again(); });
+      Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); result.name = ""; again(); });
     };
-    asked.again = again;
-    $("status").textContent = (results.length > 1 || result.taken ? result.color + ": " : "Score: ") + Math.round(result.score / 10) + "\nWho sang?";
-    openSheet(profiles.profiles.filter(function (name) { return (result.taken || []).indexOf(name) < 0; }).map(function (name) {
-      return { label: text(name), run: function () { save(name); } };
+    $("status").textContent = (results.length > 1 || result.taken ? result.color + ": " : "Score: ") + Math.round(result.score / 10) + "\n" + (result.name || "Who sang?");
+    asked.wait();
+    if (result.name) return asked.save(result.name);
+    openSheet(allSingers().filter(function (name) { return (result.taken || []).indexOf(name) < 0; }).map(function (name) {
+      return { label: text(name), run: function () { asked.save(name); } };
     }).concat([
-      { label: text("New singer"), run: function () { $("singer").hidden = false; $("singer-name").value = ""; $("singer-name").focus(); } },
+      { label: text("New singer"), run: function () { typeName(asked.save, again); } },
       { label: text("Do not save"), run: next }
     ]));
-    asked.wait();
   }
 
   $("singer").addEventListener("submit", function (event) {
     event.preventDefault();
     var name = $("singer-name").value.trim();
     $("singer").hidden = true;
-    if (name) asked.save(name); else asked.again();
+    if (name) naming.done(name); else naming.cancel();
   });
 
   // "Queued", { Analyzing: 40 } or { Failed: "why" }; nothing for a song nobody asked to prepare.
@@ -261,10 +359,12 @@
     return sum;
   }
 
+  function coverOf(song) { return song.album_art_path ? Api.file(song.album_art_path) : Covers.get(song); }
+
   function render() {
     var items = songs.filter(matches).map(function (song) { return { song: song }; });
     if (queue.length && !filter) items.unshift({ queue: true });
-    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), s.album_art_path, s.key_offset]; }), queue.length, queue[0] && queue[0].id]);
+    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), coverOf(s), s.key_offset]; }), queue.length, queue[0] && queue[0].id]);
     if (now === signature) return;
     signature = now;
     var was = cards[focus];
@@ -283,11 +383,11 @@
       } else {
         name.textContent = item.song.title;
         card.style.background = "hsl(" + hue(item.song.artist) + ", 42%, 34%)";
-        if (item.song.album_art_path) {
+        if (coverOf(item.song)) {
           item.image = new Image();
           item.image.loading = "lazy";
           item.image.onerror = function () { card.removeChild(item.image); item.image = null; };
-          item.image.src = Api.file(item.song.album_art_path);
+          item.image.src = coverOf(item.song);
           card.appendChild(item.image);
         }
         if (!item.song.is_analyzed) {
@@ -338,7 +438,7 @@
 
   function actions() { return Array.prototype.filter.call($("menu").children, function (action) { return !action.hidden; }); }
 
-  function runMenu() { [showFind, showRequests, toggleRemote, showSetup][Array.prototype.indexOf.call($("menu").children, actions()[menu])](); }
+  function runMenu() { [showFind, nextSort, showRequests, showMore][Array.prototype.indexOf.call($("menu").children, actions()[menu])](); }
 
   // Lights in the strongest colours of the cover, or in the colour of the tile without one.
   function backdrop(item) {
@@ -347,9 +447,9 @@
     var plain = [0, 40, -50].map(function (turn) { return "hsl(" + (base + turn + 360) % 360 + ", 42%, 38%)"; });
     if (item.colors) return Backdrop.setColors(item.colors);
     Backdrop.setColors(plain);
-    if (!item.song.album_art_path || item.colors === null) return;
+    if (!coverOf(item.song) || item.colors === null) return;
     item.colors = null;                  // asked for once
-    fetch(Api.file(item.song.album_art_path)).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (image) {
+    fetch(coverOf(item.song)).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (image) {
       item.colors = strongest(image) || plain;
       if (cards[focus] === item) Backdrop.setColors(item.colors);
     }).catch(function () { item.colors = plain; });
@@ -390,13 +490,23 @@
     var item = cards[focus];
     if (!item || item.queue) return;
     if (!item.song.is_analyzed) return toast("Nightingale has not prepared this song yet");
+    openSheet([{ label: text("Just add"), run: function () { enqueue(item, ""); } }].concat(allSingers().map(function (name) {
+      return { label: text("For " + name), run: function () { enqueue(item, name); } };
+    }), [{ label: text("For a new singer"), run: function () { typeName(function (name) { enqueue(item, name); }, function () { setFocus(focus); }); } }]));
+  }
+
+  function enqueue(item, name) {
     Api.command("add_playback_queue_entry", {
       fileHash: item.song.file_hash, sourceId: item.song.source_id, tempo: item.song.tempo, keyOffset: item.song.key_offset, addToFront: false
     }).then(function (entries) {
+      if (name) setName(entries[entries.length - 1], name);
       setQueue(entries);
-      toast("Added: " + item.song.title);
+      showTitle();
+      toast("Added: " + item.song.title + (name && " for " + name));
     }).catch(function (error) { toast(error.message); });
   }
+
+  var onStage = "";       // who sings now, when the queue told
 
   function setQueue(entries) {
     queue = entries;
@@ -406,25 +516,27 @@
 
   // ---- Playing
 
-  function play(song, key) {
+  function play(song, key, singer) {
     clearInterval(nextTimer);
+    onStage = singer || "";
     $("remote").hidden = true;
     awake();
     show("player");
     cards.forEach(function (item) { if (item.song && item.song.file_hash === song.file_hash) backdrop(item); });
     Player.play(song, key);
+    if (onStage) $("song-artist").textContent += " · " + onStage;
   }
 
   function playNext() {
     clearInterval(nextTimer);
-    var entry = queue[0], last = Player.song();
+    var entry = queue[0], last = Player.song(), singer = entry && singerOf(entry);
     if (!entry) return leave();
     if (last) songs.forEach(function (song) { if (song.file_hash === last.file_hash) song.key_offset = last.key_offset; });
     // Off the queue first, so that a song that fails cannot block the next one.
     Api.command("remove_playback_queue_entry", { id: entry.id }).then(function (entries) {
       queue = entries;
       // The list knows the key the song has now, the queue the one that was asked for.
-      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, entry.keyOffset);
+      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, entry.keyOffset, singer);
     }).catch(function (error) { toast(error.message); });
   }
 
@@ -443,15 +555,17 @@
   Player.hooks.ended = function () {
     var song = Player.song(), results = Singer.scores();
     ["line", "next", "countdown"].forEach(function (id) { $(id).textContent = ""; });
+    if (results.length === 1 && !results[0].name) results[0].name = onStage;
     askSingers(results, song, function () { showResult(results.length ? best(song.file_hash) : ""); });
   };
 
   function showResult(result) {
     if (!queue.length && !result) return leave();
-    var left = NEXT_SECONDS;
+    var party = !!result && evening().length > 1, left = party ? PARTY_SECONDS : NEXT_SECONDS;
+    if (party) showParty();
     function tick() {
       if (left === 0) return playNext();   // back to the songs when the queue is empty
-      $("status").textContent = (result && "★ " + result + "\n") + (queue.length ? "Next: " + queue[0].song.title + "\n" + left : "");
+      $("status").textContent = (result && "★ " + result + "\n") + (queue.length ? "Next: " + (singerOf(queue[0]) && singerOf(queue[0]) + ", ") + queue[0].song.title + "\n" + left : "");
       left--;
     }
     clearInterval(nextTimer);
@@ -561,10 +675,29 @@
 
   // ---- Phone remote
 
+  function showPhoneMic() {
+    if (!Phones.address()) return toast("Set up phone-mic first: see the README of this app");
+    var address = Phones.address().replace(/^http:/, "https:");
+    $("remote-title").textContent = "Sing with your phone";
+    $("qr").src = Phones.address() + "/qr.svg";
+    $("remote-text").textContent = "Scan, type your name and press Sing. The first time your phone warns about the certificate: choose to go on. Use the same Wi-Fi. " + address;
+    $("remote").hidden = false;
+  }
+
+  function showMore() {
+    openSheet([
+      { label: text("Phone remote"), run: toggleRemote },
+      { label: text("Sing with your phone"), run: showPhoneMic },
+      { label: text("Top singers"), run: function () { if (!showParty()) toast("Nobody has a score this evening yet"); } },
+      { label: text("Server"), run: showSetup }
+    ]);
+  }
+
   function toggleRemote() {
     if (!$("remote").hidden) { $("remote").hidden = true; return; }
     Api.remote().then(function (info) {
       if (!info.url) throw new Error();
+      $("remote-title").textContent = "Phone remote";
       $("qr").src = "data:image/svg+xml," + encodeURIComponent(info.qrSvg);
       $("remote-text").textContent = "Scan with your phone to search songs, fill the queue and control the player. Use the same Wi-Fi.";
       $("remote").hidden = false;
@@ -707,6 +840,7 @@
     items.push(singersItem(), keyItem(Player.song(), Player.changeKey));
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
+    if (Phones.address()) items.push({ label: text("Sing with your phone"), stay: true, run: showPhoneMic });
     openSheet(items);
   }
 
@@ -751,8 +885,9 @@
 
   function back() {
     if (!$("remote").hidden) $("remote").hidden = true;
+    else if (!$("party").hidden && screen === "library") $("party").hidden = true;
     else if (sheet && screen === "library") closeSheet();
-    else if (!$("singer").hidden) { $("singer").hidden = true; asked.again(); }
+    else if (!$("singer").hidden) { $("singer").hidden = true; naming.cancel(); }
     else if (screen === "library" && (finding() || filter)) { closeFind(); setFilter(""); setFocus(focus); }
     else if (screen === "player") leave();
     else if (screen === "request") { document.activeElement.blur(); show("library"); setFocus(focus); refresh(); }
@@ -772,13 +907,14 @@
     // The text fields: OK sends their form, unless it is still held from the button before.
     if (finding() || !$("singer").hidden) {
       if (code === KEY.OK && event.repeat) event.preventDefault();
-      if (!$("singer").hidden) asked.wait();
+      if (!$("singer").hidden) { if (Player.finished()) asked.wait(); }
       else if (code === KEY.DOWN) { event.preventDefault(); closeFind(); setFocus(focus); }
       return;
     }
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
     event.preventDefault();
     if (!$("remote").hidden) { if (code === KEY.OK && !event.repeat) toggleRemote(); return; }
+    if (!$("party").hidden && screen === "library") { if (!event.repeat) $("party").hidden = true; return; }
     if (sheet) sheetKeys(code, event);
     else if (screen === "library") libraryKeys(code, event); else playerKeys(code, event);
   });
@@ -799,6 +935,7 @@
 
   // webOS freezes an app that is not on the screen.
   document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); });
+  Covers.onFound(function () { if (screen === "library") render(); });
   setInterval(refresh, 30000);
   setInterval(function () { if (Object.keys(preparing).length) refresh(); }, 5000);
   setInterval(shift, SHIFT_MS);

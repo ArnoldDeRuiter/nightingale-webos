@@ -11,6 +11,7 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/api.js`: commands (`/api/cmd/<name>`), files (`/api/asset`), events (`/ws`)
 - `js/player.js`: sound, lyrics, and what the phone remote shows
 - `js/pitch.js`: which note is sung; `js/singer.js`: note lane, microphone, score
+- `js/phones.js` and `phone-mic/`: phones as microphone; `js/covers.js`: missing covers
 - `js/backdrop.js`: backgrounds
 - `js/app.js`: server address, song grid, queue, keys
 
@@ -69,6 +70,12 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - Key: always through `Api.setKey`. Nightingale 1.5.0 makes a new key from the one in use
   but with the distance from the original, so -2 and then -3 sounds like -5, and it keeps
   that file. `setKey` goes back to the original first.
+- Phone microphone: `phone-mic/server.js` answers http and https on one port. The TV uses
+  http (it refuses our own certificate), phones need https for the microphone. Notes go
+  by POST and server-sent events, not WebSocket, so that a phone only has to accept the
+  certificate for the page. `PHONE_LATENCY` in `singer.js` is a guess until tried on a TV.
+- Test it with Chrome's `--use-file-for-fake-audio-capture=<wav>`. A made-up stream from a
+  second AudioContext gives mostly silence.
 - Two singers were only tested in Chrome with made-up microphones (2026-12-27): two
   devices, and one device with two channels.
 - An installed app is a secure context on webOS, so `getUserMedia` works without

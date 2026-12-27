@@ -26,7 +26,7 @@
     <h1 id="focused-title"></h1>
     <p id="focused-artist"></p>
   </header>
-  <div id="menu"><div class="action" id="find-action">Search</div><div class="action" id="request-action">Request a song</div><div class="action">Phone remote</div><div class="action">Server</div></div>
+  <div id="menu"><div class="action" id="find-action">Search</div><div class="action" id="sort-action">Sort: A-Z</div><div class="action" id="request-action">Request a song</div><div class="action">More</div></div>
   <div id="scroller"><div id="grid"></div></div>
   <footer>
     <span><b>OK</b> Play</span>
@@ -50,7 +50,6 @@
   <div id="score"></div>
   <canvas id="lane" width="1740" height="250"></canvas>
   <p id="status"></p>
-  <form id="singer" hidden><input id="singer-name" type="text" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false"></form>
   <div id="lyrics">
     <div id="countdown"></div>
     <div id="line"></div>
@@ -71,8 +70,10 @@
 </section>
 
 <div id="sheet" hidden></div>
+<form id="singer" hidden><input id="singer-name" type="text" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false"></form>
+<div id="party" hidden><h2>Top singers tonight</h2><div id="party-rows"></div></div>
 <div id="remote" hidden>
-  <h2>Phone remote</h2>
+  <h2 id="remote-title">Phone remote</h2>
   <img id="qr" alt="">
   <p id="remote-text"></p>
 </div>
@@ -81,6 +82,8 @@
 <script src="js/api.js"></script>
 <script src="js/backdrop.js"></script>
 <script src="js/pitch.js"></script>
+<script src="js/phones.js"></script>
+<script src="js/covers.js"></script>
 <script src="js/singer.js"></script>
 <script src="js/player.js"></script>
 <script src="js/screensaver.js"></script>

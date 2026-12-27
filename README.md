@@ -7,9 +7,12 @@ Nightingale. Use at your own risk.
 - Songs as large covers, made for the arrow keys
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
+- [Your phone as microphone](#your-phone-as-microphone) for the score, without an app
 - One or two singers, and the best scores of every singer kept with the song
 - A song lower or higher, when it does not fit your voice
-- Search the song list by title and artist
+- Search the song list by title and artist, and sort it by title, artist, newest, not sung yet or high score
+- Names in the queue, and the top singers of the evening between two songs
+- Covers for songs that have none in their file
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - Keeps the TV's screen saver away while a song plays, not while it is paused
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
@@ -34,7 +37,7 @@ On the first start the app asks for the address of your server, such as
 | Button | Songs | Player |
 | --- | --- | --- |
 | OK | Sing now, add to queue, one or two singers, key | Pause, with buttons for background, original singer, one or two singers, key, and next song |
-| Arrows | Choose. Up from the top row: search, request a song, phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
+| Arrows | Choose. Up from the top row: search, sort, request a song, and more | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the search, or the app | Back to the songs |
 
 The Magic Remote's pointer works too. On a remote with colour buttons: red turns the original singer on or off, green
@@ -46,12 +49,63 @@ Nightingale has its own page for phones: search songs, fill the queue, pause, sk
 and change the background. This app shows what is playing there and follows its
 buttons.
 
-- On the TV: **Phone remote** in the top row shows a QR code to scan.
+- On the TV: **More**, **Phone remote** shows a QR code to scan.
 - By hand: `http://192.168.1.10:64448/q`, your Nightingale address with `/q`. On a
   self-hosted server that works without the code from the QR, so you can bookmark
   it. It also means that anyone on your network can use it.
 
 There is nothing to install on the phone.
+
+## Your phone as microphone
+
+The phone hears you, works out the note and sends only that note over your Wi-Fi, 20
+times a second. The TV draws it and keeps the score. Your voice does not come out of
+the TV, and no sound leaves the phone.
+
+1. On the TV: **More**, **Sing with your phone**. Scan the code.
+2. The first time, the phone warns about the certificate. Phones only allow a
+   microphone over https, and the certificate is your own. Choose to go on.
+3. Type your name and press **Sing**. Hold the phone close to your mouth.
+
+Two phones can sing at once, in yellow and blue. Scores are saved under the names typed
+on the phones.
+
+This needs a small helper on a computer that is always on, such as the one that runs
+Nightingale:
+
+```yaml
+services:
+  phone-mic:
+    build:
+      context: https://github.com/ArnoldDeRuiter/nightingale-webos.git#master
+      dockerfile: phone-mic/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "192.168.1.10:64451:8443"          # your server's own address, not the internet
+    environment:
+      CERT_NAMES: IP:192.168.1.10
+    volumes:
+      - phone-mic:/data                    # the certificate; your own cert.pem and key.pem work too
+volumes:
+  phone-mic:
+```
+
+Then add `phones` to the [address file](#setting-the-address-from-a-file-optional) on the
+TV. There is no password: everybody on your network can use it.
+
+## Names in the queue
+
+**Add to queue** asks for whom. The name shows with "Next", and the score is saved under
+it. The names are kept on the TV, so Nightingale's phone page does not show them.
+
+When two or more people sang in the last ten hours, their best scores show between the
+songs. **More**, **Top singers** shows them any time.
+
+## Covers
+
+Nightingale takes the cover from the song file. For a song without one, the app looks it
+up in Apple's public music search, by artist and title, and remembers the answer. Only
+those two are sent.
 
 ## Requesting songs
 
@@ -158,11 +212,12 @@ The remembered address is gone when the app is uninstalled. To set it for good,
 put it in `/var/lib/webosbrew/nightingale.json` on the TV:
 
 ```json
-{"server": "http://192.168.1.10:64448", "requests": "http://192.168.1.10:64450"}
+{"server": "http://192.168.1.10:64448", "requests": "http://192.168.1.10:64450", "phones": "http://192.168.1.10:64451"}
 ```
 
 `requests` is optional: the address of KaraokeDock, for
-[requesting songs](#requesting-songs).
+[requesting songs](#requesting-songs). So is `phones`, for
+[your phone as microphone](#your-phone-as-microphone).
 
 The app reads this file on every start, through Homebrew Channel, which needs
 root. The file wins over the remembered address, so an address typed on the TV

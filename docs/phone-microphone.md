@@ -36,11 +36,12 @@ For the phones in the house: no certificate warning, no browser, and it remember
 Android 8 or newer.
 
 1. Install [nightingale-mic.apk](https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/nightingale-mic.apk). Android asks once if you allow apps from this source.
-2. Type your name and the address that the TV shows under **Sing with your phone**, like
-   `192.168.1.10`. Without a port it uses 64451.
+2. On the TV: **More**, **Sing with your phone**. In the app: **Scan the code on the TV**. Or type the address
+   that is below the code, like `192.168.1.10`. The app remembers it; empty the field to scan again.
+   Type your name.
 3. Press **Sing** and allow the microphone.
 
-It stops when you leave the app. There is no version for iPhone: use the web page.
+The app stops when you leave it, and uses the camera only to scan. There is no version for iPhone: use the web page.
 
 ## Good to know
 

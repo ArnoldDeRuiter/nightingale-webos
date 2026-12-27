@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="nl.arnolderuiter.nightingalemic">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only to scan the code on the TV; typing the address works too. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Plain http: the helper is on the home network and gets only a name and a note. -->
     <application
         android:allowBackup="true"
@@ -19,5 +22,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ScanActivity" android:configChanges="keyboardHidden|uiMode" android:screenOrientation="nosensor" />
     </application>
 </manifest>

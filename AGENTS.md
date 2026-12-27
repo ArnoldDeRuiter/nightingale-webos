@@ -13,9 +13,17 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/pitch.js`: which note is sung; `js/singer.js`: note lane, microphone, score
 - `js/phones.js` and `phone-mic/`: phones as microphone; `js/covers.js`: missing covers
 - `phone-app/`: the same microphone as an Android app, plain Java without Gradle or libraries. `Pitch.java` is
-  `js/pitch.js` in Java: change both. It talks plain http to phone-mic. Sound cannot be fed into the emulator's
-  microphone here (it crashes). A release builds and signs the apk with the secrets `ANDROID_KEYSTORE_B64` and
-  `ANDROID_KEYSTORE_PASSWORD`; the key's backup is in unraid-playbook, `docs/android-signing-key.md`. Test with a build that makes up the samples in `Microphone.listen`.
+  `js/pitch.js` in Java: change both. It talks plain http to phone-mic. It reads the code on the TV with ZXing.
+  A release builds and signs the apk with the secrets `ANDROID_KEYSTORE_B64` and `ANDROID_KEYSTORE_PASSWORD`; the
+  key's backup is in unraid-playbook, `docs/android-signing-key.md`.
+- Testing `phone-app/` in the emulator (37.2, API 35): its own ways to feed sound into the microphone fail or give
+  silence, and without a sound card Android makes a tone of note 57 itself, which looks like success. What works:
+  start with `-writable-system`, `adb root`, `adb remount` (reboot once), put a melody in `mic.raw`, build
+  `phone-app/test/microphone.c` with `gcc -O2 -shared -fPIC -nostdlib -fno-stack-protector -fno-builtin
+  -fcf-protection=none -Wl,-soname,libtinyalsav2.so -Wl,--hash-style=both -Wl,-z,max-page-size=16384`, push it over
+  `/vendor/lib64/libtinyalsav2.so` and run `setprop ctl.restart vendor.audio-hal`. For the camera:
+  `-camera-back imagefile:<picture 1280x720>`; only the left part shows, with its middle at about x = 363.
+  Always test the apk that `build.sh` makes: R8 can remove code that is only used on the phone.
 - `js/backdrop.js`: backgrounds
 - `js/app.js`: server address, song grid, queue, keys
 

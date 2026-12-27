@@ -2,12 +2,16 @@ package nl.arnolderuiter.nightingalemic;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -24,11 +28,12 @@ public final class MainActivity extends Activity implements Microphone.Listener 
     private static final String[] NAMES = {"yellow", "blue"};
     private static final String HINT = "Hold the phone close to your mouth, like a microphone.";
     private static final String DEFAULT_PORT = "64451";
+    private static final int SING = 1, SCAN = 2;
 
     private SharedPreferences settings;
     private EditText server, name;
     private SingButton button;
-    private TextView text;
+    private TextView text, scan;
     private Microphone microphone;
 
     @Override protected void onCreate(Bundle state) {
@@ -41,12 +46,23 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         text = label(HINT, 18, 0xFFD8D4EC);
         text.setMinLines(3);
         name = field("Your name", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 24);
-        server = field("Address on the TV, like 192.168.1.10", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, 100);
+        server = field("Address, like 192.168.1.10", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, 100);
+        scan = label("Scan the code on the TV", 18, 0xFF141226);
+        scan.setTypeface(Typeface.DEFAULT_BOLD);
+        scan.setPadding(dp(12), dp(14), dp(12), dp(14));
+        scan.setBackground(box(0xFFFFD166, 0xFFFFD166));
+        scan.setOnClickListener(view -> scan());
+        server.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence old, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence now, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable now) { offerScan(); }
+        });
         button = new SingButton(this);
         button.setOnClickListener(view -> { if (microphone == null) start(); else stop(HINT); });
         page.addView(label("Sing with your phone", 26, 0xFFFFFFFF));
         page.addView(name, size());
         page.addView(server, size());
+        page.addView(scan, size());
         LinearLayout.LayoutParams round = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         round.topMargin = dp(12);
         page.addView(button, round);
@@ -58,15 +74,38 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         setContentView(scroll);
         name.setText(settings.getString("name", ""));
         server.setText(settings.getString("server", ""));
+        offerScan();
+    }
+
+    /** Only as long as there is no address: after that the app remembers it. */
+    private void offerScan() {
+        boolean camera = getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+        scan.setVisibility(camera && server.length() == 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void scan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, SCAN);
+            return;
+        }
+        startActivityForResult(new Intent(this, ScanActivity.class), SCAN);
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code != SCAN || result != RESULT_OK) return;
+        String address = data.getStringExtra(ScanActivity.ADDRESS);
+        server.setText(address);
+        settings.edit().putString("server", address).apply();
+        text.setText(name.length() == 0 ? "Found the TV. Type your name and press Sing." : "Found the TV. Press Sing.");
     }
 
     private void start() {
         String who = name.getText().toString().trim(), where = address(server.getText().toString());
         if (who.isEmpty()) { text.setText("Type your name first."); name.requestFocus(); return; }
-        if (where == null) { text.setText("Type the address that the TV shows under \"Sing with your phone\"."); server.requestFocus(); return; }
+        if (where == null) { text.setText("Scan the code on the TV, or type the address below it."); server.requestFocus(); return; }
         settings.edit().putString("name", who).putString("server", server.getText().toString().trim()).apply();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, SING);
             return;
         }
         try {
@@ -103,7 +142,10 @@ public final class MainActivity extends Activity implements Microphone.Listener 
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) start();
+        boolean allowed = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == SCAN) {
+            if (allowed) scan(); else text.setText("Without the camera, type the address below the code on the TV.");
+        } else if (allowed) start();
         else text.setText("Allow the microphone for this app in Android's settings, then press Sing.");
     }
 
@@ -151,6 +193,14 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         return view;
     }
 
+    private GradientDrawable box(int color, int border) {
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(color);
+        box.setCornerRadius(dp(12));
+        box.setStroke(dp(2), border);
+        return box;
+    }
+
     private EditText field(String hint, int type, int length) {
         EditText view = new EditText(this);
         view.setHint(hint);
@@ -162,11 +212,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         view.setHintTextColor(0xFFA9A3C9);
         view.setGravity(Gravity.CENTER);
         view.setPadding(dp(12), dp(14), dp(12), dp(14));
-        GradientDrawable box = new GradientDrawable();
-        box.setColor(0xFF2A2648);
-        box.setCornerRadius(dp(12));
-        box.setStroke(dp(2), 0xFF5B4A86);
-        view.setBackground(box);
+        view.setBackground(box(0xFF2A2648, 0xFF5B4A86));
         view.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         return view;
     }

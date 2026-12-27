@@ -233,3 +233,5 @@ sideload.
 MIT, except the logo in `icon.png` and `splash.png`: that is
 [Nightingale's](https://github.com/rzru/nightingale), a separate project under
 GPL-3.0, and so are those two files. None of its code is in this app.
+
+The Android app contains parts of [ZXing](https://github.com/zxing/zxing), under the Apache License 2.0.

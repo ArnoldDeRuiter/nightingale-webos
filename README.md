@@ -36,7 +36,16 @@ untested on a TV:
 
 ## Installing
 
-There is no release yet, so build it yourself:
+In Homebrew Channel, open **Add repository** and enter:
+
+```
+https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/repo.json
+```
+
+Nightingale then appears in the app list and updates alongside everything else
+Homebrew Channel manages.
+
+To build it yourself instead:
 
 ```sh
 ./build.sh
@@ -44,13 +53,6 @@ There is no release yet, so build it yourself:
 
 This makes `nl.arnolderuiter.nightingale_<version>_all.ipk`, which you can
 sideload.
-
-Once there is a release, add this repository in Homebrew Channel under
-**Add repository**:
-
-```
-https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/repo.json
-```
 
 ## License
 

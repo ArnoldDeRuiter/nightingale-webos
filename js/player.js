@@ -8,7 +8,7 @@ var Player = (function () {
   var offset = 0, startedAt = 0, playing = false, finished = false;
   var lines = [], shown = -1, words = [], frame = 0, countdown = "";
   var published = 0, quiet = null;
-  var hooks = { started: function () {}, ended: function () {}, hasNext: function () { return false; } };
+  var hooks = { started: function () {}, ended: function () {}, failed: function () {}, hasNext: function () { return false; } };
 
   function audio() {
     if (!context) {
@@ -180,7 +180,7 @@ var Player = (function () {
 
   function singers() { return localStorage.getItem("singers") === "2" ? 2 : 1; }
 
-  function play(next) {
+  function play(next, key) {
     stop(true);
     var mine = ++load;
     song = next;
@@ -207,7 +207,21 @@ var Player = (function () {
     }).catch(function () {
       if (current()) $("next").textContent = "No lyrics for this song";
     });
-    Api.command("get_audio_paths", hash).then(function (paths) {
+    var changed = key === undefined || key === song.key_offset ? Promise.resolve() : changing(key);
+    changed.then(function () { if (current()) loadSound(); });
+  }
+
+  // A song that cannot change key is still sung, in the key it has.
+  function changing(key) {
+    $("status").textContent = "Changing the key…";
+    return Api.setKey(song, key).catch(function (error) { hooks.failed(error.message); });
+  }
+
+  function loadSound() {
+    var mine = load;
+    var current = function () { return mine === load; };
+    $("status").textContent = "Loading…";
+    Api.command("get_audio_paths", { fileHash: song.file_hash }).then(function (paths) {
       var singer = paths.vocals ? decode(paths.vocals) : Promise.resolve(null);
       singer.catch(function () {});
       return decode(paths.instrumental).then(function (buffer) {
@@ -223,11 +237,26 @@ var Player = (function () {
           if (!current() || !voice) return;
           vocals = voice;
           if (playing) connect(vocals, guideGain, position());
+          if (Singer.hasNotes()) return;
           return Pitch.notes(voice).then(function (notes) { if (current()) Singer.setNotes(notes); });
         }, function () {});
       });
     }).catch(function (error) {
       if (current()) $("status").textContent = "This song does not play\n" + error.message;
+    });
+  }
+
+  // From the pause screen: the song goes on where it was, in the new key.
+  function changeKey(steps) {
+    if (!music || finished) return;
+    if (steps === song.key_offset) return resume();
+    pause();
+    var mine = ++load, before = song.key_offset;
+    music = vocals = null;
+    changing(steps).then(function () {
+      if (mine !== load) return;
+      Singer.transpose(song.key_offset - before);
+      loadSound();
     });
   }
 
@@ -289,7 +318,7 @@ var Player = (function () {
   }
 
   return {
-    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, setGuide: setGuide,
+    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, changeKey: changeKey, setGuide: setGuide,
     publishStatus: publishStatus, publishOptions: publishOptions,
     toggle: function () { if (playing) pause(); else resume(); },
     skip: function (seconds) { seek(position() + seconds); },

@@ -8,6 +8,7 @@ Nightingale. Use at your own risk.
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
 - One or two singers, and the best scores of every singer kept with the song
+- A song lower or higher, when it does not fit your voice
 - Search the song list by title and artist
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - Keeps the TV's screen saver away while a song plays, not while it is paused
@@ -32,7 +33,7 @@ On the first start the app asks for the address of your server, such as
 
 | Button | Songs | Player |
 | --- | --- | --- |
-| OK | Sing now, or add to queue | Pause, with buttons for background, original singer, one or two singers, and next song |
+| OK | Sing now, add to queue, one or two singers, key | Pause, with buttons for background, original singer, one or two singers, key, and next song |
 | Arrows | Choose. Up from the top row: search, request a song, phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the search, or the app | Back to the songs |
 
@@ -125,6 +126,13 @@ Then tell the app where KaraokeDock is, with `requests` in the
 [address file](#setting-the-address-from-a-file-optional). There is no field for it
 on the TV.
 
+## Key
+
+**Key** makes a song up to 5 half notes lower or higher, at the same speed: before the
+song, or in the pause screen, where it then goes on from the same spot. Nightingale
+makes the new sound the first time and keeps it. The song stays in that key, also on
+Nightingale's web page, until you change it back.
+
 ## Microphone
 
 The app uses a microphone as soon as the TV has one; the player's bottom line says
@@ -164,7 +172,7 @@ then only counts until the app closes.
 
 - Three or four singers at once
 - Video backgrounds, and the video of video files
-- Changing key or tempo
+- Changing the tempo
 
 Nightingale's own page in a browser has all of these.
 
@@ -190,5 +198,6 @@ sideload.
 
 ## License
 
-MIT. Nightingale itself is a separate project under GPL-3.0; none of its code
-or artwork is in this app.
+MIT, except the logo in `icon.png` and `splash.png`: that is
+[Nightingale's](https://github.com/rzru/nightingale), a separate project under
+GPL-3.0, and so are those two files. None of its code is in this app.

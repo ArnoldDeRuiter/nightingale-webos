@@ -26,6 +26,10 @@ var Singer = (function () {
     span = Math.max(12, high - low + 3);
   }
 
+  function transpose(steps) {
+    setNotes(notes.map(function (n) { return { start: n.start, end: n.end, note: n.note + steps }; }));
+  }
+
   // Puts a note in the octave nearest to another one: men and women sing the same song an octave apart.
   function near(note, target) { return note - 12 * Math.round((note - target) / 12); }
 
@@ -211,7 +215,7 @@ var Singer = (function () {
   reset();
 
   return {
-    reset: reset, setNotes: setNotes, draw: draw, open: openMicrophone, close: closeMicrophone,
+    reset: reset, setNotes: setNotes, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw, open: openMicrophone, close: closeMicrophone,
     // Out of 1000 for the whole song, as Nightingale keeps them. Nobody is in it who did not sing.
     scores: function () {
       var whole = notes.reduce(function (total, note) { return total + note.end - note.start; }, 0);

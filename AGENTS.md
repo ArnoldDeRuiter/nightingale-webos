@@ -17,7 +17,8 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 Root is only used to read the optional `/var/lib/webosbrew/nightingale.json`,
 which wins over `localStorage`; `../lgtv` (`ansible/site.yml`, section 7) writes it.
 
-Nightingale is GPL-3.0 and this repo is MIT: do not copy code from it.
+Nightingale is GPL-3.0 and this repo is MIT: do not copy code from it. Its logo in
+`icon.png` and `splash.png` is the exception, and the README says so.
 
 This repo is public: keep our own server address out of it.
 
@@ -65,6 +66,9 @@ install: build the ipk and use `appInstallService/dev/install` (see
   publishes the same status, progress and options as Nightingale's player.
 - Scores go to Nightingale as 0-1000 (`add_score`), shown as 0-100. A profile must
   exist first, or the server drops the score without an error.
+- Key: always through `Api.setKey`. Nightingale 1.5.0 makes a new key from the one in use
+  but with the distance from the original, so -2 and then -3 sounds like -5, and it keeps
+  that file. `setKey` goes back to the original first.
 - Two singers were only tested in Chrome with made-up microphones (2026-12-27): two
   devices, and one device with two channels.
 - An installed app is a secure context on webOS, so `getUserMedia` works without

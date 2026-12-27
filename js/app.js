@@ -264,7 +264,7 @@
   function render() {
     var items = songs.filter(matches).map(function (song) { return { song: song }; });
     if (queue.length && !filter) items.unshift({ queue: true });
-    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), s.album_art_path]; }), queue.length, queue[0] && queue[0].id]);
+    var now = JSON.stringify([filter, songs.map(function (s) { return [s.file_hash, s.title, s.is_analyzed || progress(s), s.album_art_path, s.key_offset]; }), queue.length, queue[0] && queue[0].id]);
     if (now === signature) return;
     signature = now;
     var was = cards[focus];
@@ -406,23 +406,25 @@
 
   // ---- Playing
 
-  function play(song) {
+  function play(song, key) {
     clearInterval(nextTimer);
     $("remote").hidden = true;
     awake();
     show("player");
     cards.forEach(function (item) { if (item.song && item.song.file_hash === song.file_hash) backdrop(item); });
-    Player.play(song);
+    Player.play(song, key);
   }
 
   function playNext() {
     clearInterval(nextTimer);
-    var entry = queue[0];
+    var entry = queue[0], last = Player.song();
     if (!entry) return leave();
+    if (last) songs.forEach(function (song) { if (song.file_hash === last.file_hash) song.key_offset = last.key_offset; });
     // Off the queue first, so that a song that fails cannot block the next one.
     Api.command("remove_playback_queue_entry", { id: entry.id }).then(function (entries) {
       queue = entries;
-      play(entry.song);
+      // The list knows the key the song has now, the queue the one that was asked for.
+      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, entry.keyOffset);
     }).catch(function (error) { toast(error.message); });
   }
 
@@ -436,6 +438,7 @@
   }
 
   Player.hooks.started = function () { closeSheet(); awake(); };
+  Player.hooks.failed = toast;
   Player.hooks.hasNext = function () { return queue.length > 0; };
   Player.hooks.ended = function () {
     var song = Player.song(), results = Singer.scores();
@@ -656,6 +659,31 @@
     return { label: function () { return "Singers: " + Player.singers(); }, stay: true, run: Player.toggleSingers };
   }
 
+  var KEY_STEPS = 5;
+
+  function keyName(steps) { return steps ? Math.abs(steps) + (steps < 0 ? " lower" : " higher") : "original"; }
+
+  // Half notes down or up. Nothing changes before the last button: making the new sound takes the server some seconds.
+  function keyItem(song, done) {
+    return { label: function () { return "Key: " + keyName(song.key_offset); }, run: function () {
+      var steps = song.key_offset;
+      openSheet([
+        { label: text("Lower"), stay: true, run: function () { steps = Math.max(-KEY_STEPS, steps - 1); } },
+        { label: text("Higher"), stay: true, run: function () { steps = Math.min(KEY_STEPS, steps + 1); } },
+        { label: function () { return "Use key: " + keyName(steps); }, run: function () { done(steps); } }
+      ]);
+    } };
+  }
+
+  function changeKey(song, steps) {
+    if (steps !== song.key_offset) toast("Changing the key…");
+    Api.setKey(song, steps).then(function () {
+      toast(song.title + ", key: " + keyName(steps));
+      refresh();
+      if (screen === "library" && !sheet && cards[focus] && cards[focus].song && cards[focus].song.file_hash === song.file_hash) songSheet();
+    }).catch(function (error) { toast(error.message); });
+  }
+
   function songSheet() {
     var item = cards[focus];
     if (!item) return;
@@ -665,7 +693,7 @@
       if (state && !state.Failed) return toast(progress(item.song));
       return openSheet([{ label: text("Prepare this song"), run: prepare }]);
     }
-    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem()]);
+    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); })]);
   }
 
   function pauseSheet() {
@@ -676,7 +704,7 @@
       { label: function () { return "Original singer: " + (Player.guide() ? "on" : "off"); }, stay: true, run: Player.toggleGuide },
       { label: text("From the start"), run: function () { Player.seek(0); Player.resume(); } }
     ];
-    items.push(singersItem());
+    items.push(singersItem(), keyItem(Player.song(), Player.changeKey));
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
     openSheet(items);

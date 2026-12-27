@@ -20,8 +20,8 @@ or the [Android app](#the-android-app).
    - **Android (Chrome):** Advanced, then Proceed.
    - **Android (Firefox):** Advanced, then accept the risk and continue.
 
-   Use Chrome, Firefox or Safari. IronFox is not supported: its privacy settings make it too
-   slow to follow your voice. Use the app there.
+   Chrome, Firefox and Safari should work. IronFox was tried on a real phone and works too. If the dots on the
+   TV lag behind in your browser, use the app.
 4. Type your name. Your scores are saved under it, so use the same name all evening.
 5. Press **Sing** and allow the microphone.
 6. The button turns yellow or blue: that is your colour on the TV. Hold the phone close to
@@ -129,5 +129,5 @@ Use `http` here, although phones use `https`: the helper speaks both on one port
   the internet.
 - No more warnings on the phones: put a `cert.pem` and `key.pem` that phones trust in
   `/data`, and open the page by the name in that certificate.
-- This is new, and only tested in Chrome and Firefox on a computer so far, not with a real phone and TV.
+- This is new, and has been tried with one real phone and TV so far (Android, IronFox).
   If the dots come too late or too early, use **Microphone delay** on the TV.

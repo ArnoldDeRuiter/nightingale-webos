@@ -8,6 +8,7 @@ Nightingale. Use at your own risk.
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
+- Keeps the TV's screen saver away while a song plays, not while it is paused
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or on, as loud as you like from your phone
 - Prepare songs that are not ready yet, and request new ones (needs KaraokeDock)

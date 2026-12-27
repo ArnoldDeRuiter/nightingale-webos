@@ -50,6 +50,9 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - Web Audio instead of two `<audio>` elements: music and singer stay exactly
   aligned, and the lyrics get an exact clock.
 - The music starts as soon as it is loaded; the singer's track joins later.
+- Screen saver: `js/screensaver.js` registers with `com.webos.service.tvpower` and answers
+  `ack: false` while a song plays. Test: `turnOnScreenSaver`, then `getPowerState`
+  (webOS 10.3.1: stays `Active` in a song, becomes `Screen Saver` when paused).
 - OLED: nothing may stay still for long. The screens shift every 30 seconds
   (`shift`), the player's title and bar hide after 5 seconds, and everything fades
   after a minute without a button press unless a song plays (`awake`).

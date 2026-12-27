@@ -387,7 +387,7 @@
       element.className = "row";
       name.textContent = item.title;
       artist.textContent = item.artist + (item.album ? " · " + item.album : "");
-      state.textContent = found ? "" : /^\d+%$/.test(item.detail || "%") ? STATUS[item.status] + " " + (item.detail || "") : item.detail;
+      state.textContent = found ? (item.file ? "In your music" : "") : /^\d+%$/.test(item.detail || "%") ? STATUS[item.status] + " " + (item.detail || "") : item.detail;
       name.appendChild(artist);
       element.appendChild(name);
       element.appendChild(state);
@@ -427,10 +427,10 @@
     if (!item) return;
     asking++;
     $("request-text").textContent = "…";
-    var call = wasFound ? Api.ask("", { artist: item.artist, title: item.title, requestedBy: "TV" }) : Api.ask("/" + item.id + "/check", {});
+    var call = wasFound ? Api.ask("", { artist: item.artist, title: item.title, file: item.file, requestedBy: "TV" }) : Api.ask("/" + item.id + "/check", {});
     call.then(function (result) {
       if (wasFound) $("wanted").value = "";
-      return loadWishes(wasFound ? item.title + " is on its way. This can take a while." : result.message);
+      return loadWishes(wasFound ? item.title + (item.file ? " is being prepared." : " is on its way. This can take a while.") : result.message);
     }).catch(function (error) { $("request-text").textContent = error.message; });
   }
 

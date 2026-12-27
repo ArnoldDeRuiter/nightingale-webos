@@ -294,8 +294,9 @@ var Player = (function () {
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
     skipOutro: function () { if (song && music && !finished) finish(); },
     toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },
-    changeGuide: function (step) { setGuide(guide + step); },
     active: function () { return !!song; },
+    ready: function () { return !!music; },
+    guide: function () { return guide; },
     playing: function () { return playing; },
     finished: function () { return finished; }
   };

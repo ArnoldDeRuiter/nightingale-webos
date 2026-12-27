@@ -53,6 +53,8 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - OLED: nothing may stay still for long. The screens shift every 30 seconds
   (`shift`), the player's title and bar hide after 5 seconds, and everything fades
   after a minute without a button press unless a song plays (`awake`).
+- No function may need holding a button: over infrared (Bluetooth remote not
+  connected) a held OK arrives as separate presses. Hence the rows of choices.
 - `disableBackHistoryAPI` is on, so Back arrives as key 461 and `back()` decides.
 - The notes come from the separated vocals, found in a worker on the TV: about 3
   seconds for a song of 4 minutes.

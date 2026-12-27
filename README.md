@@ -9,7 +9,7 @@ Nightingale. Use at your own risk.
 - The notes of the song, and with a microphone your own voice on top and a score
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
-- The original singer off, or as loud as you like
+- The original singer off, or on, as loud as you like from your phone
 - A queue, and Nightingale's phone remote to fill it and control the TV
 
 Tested on webOS TV 10.3 (webOS 26), with Nightingale 1.5.0.
@@ -28,9 +28,8 @@ On the first start the app asks for the address of your server, such as
 
 | Button | Songs | Player |
 | --- | --- | --- |
-| OK | Play | Pause, resume |
-| Hold OK | Add to queue | Next background |
-| Arrows | Choose. Up from the top row: phone remote and server | Left and right: 10 seconds. Up and down: volume of the original singer |
+| OK | Sing now, or add to queue | Pause, with buttons for background, original singer and next song |
+| Arrows | Choose. Up from the top row: phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the app | Back to the songs |
 
 On a remote with colour buttons: red turns the original singer on or off, green

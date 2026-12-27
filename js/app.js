@@ -5,14 +5,16 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, HOLD_MS = 600, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], queue = [], cards = [], focus = 0, signature = "";
-  var nextTimer = null, toastTimer = null, holdTimer = null, idleTimer = null, shifts = 0;
+  var nextTimer = null, toastTimer = null, idleTimer = null, shifts = 0;
+  var sheet = null, choice = 0;   // the open row of choices, and the focused one
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
   function show(name) {
+    closeSheet();
     screen = name;
     ["connect", "library", "player"].forEach(function (id) { $(id).hidden = id !== name; });
     Backdrop.playing(name === "player");
@@ -180,7 +182,7 @@
         }
       }
       card.addEventListener("mousemove", function () { if (focus !== index) setFocus(index, true); });
-      card.addEventListener("click", function () { setFocus(index, true); select(); });
+      card.addEventListener("click", function () { setFocus(index, true); songSheet(); });
       $("grid").appendChild(card);
       item.card = card;
       return item;
@@ -199,6 +201,7 @@
 
   function setFocus(index, still) {
     if (!cards[index]) return;
+    if (screen === "library" && index !== focus) closeSheet();
     setMenu(-1);
     if (cards[focus]) cards[focus].card.classList.remove("focus");
     focus = index;
@@ -314,7 +317,7 @@
     refresh();
   }
 
-  Player.hooks.started = awake;
+  Player.hooks.started = function () { closeSheet(); awake(); };
   Player.hooks.hasNext = function () { return queue.length > 0; };
   Player.hooks.ended = function () {
     var score = Singer.score(), result = score === null ? "" : "Score: " + score + "\n";
@@ -375,15 +378,74 @@
     if (code === KEY.OK && event.repeat) event.preventDefault();
   }
 
-  // OK does its normal work when it is released, because holding it does something else.
-  function hold(action) {
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(function () { holdTimer = null; action(); }, HOLD_MS);
+  // ---- A row of choices. Holding a button is no option: over infrared a held OK arrives as separate presses.
+
+  function openSheet(items) {
+    sheet = items;
+    choice = 0;
+    $("sheet").textContent = "";
+    items.forEach(function (item, index) {
+      var button = document.createElement("div");
+      button.className = "action";
+      button.addEventListener("mousemove", function () { focusSheet(index); });
+      button.addEventListener("click", function () { focusSheet(index); runSheet(); });
+      $("sheet").appendChild(button);
+    });
+    $("sheet").hidden = false;
+    focusSheet(0);
+  }
+
+  function focusSheet(index) {
+    choice = index;
+    Array.prototype.forEach.call($("sheet").children, function (button, i) {
+      button.textContent = sheet[i].label();
+      button.classList.toggle("focus", i === index);
+    });
+  }
+
+  function closeSheet() { sheet = null; $("sheet").hidden = true; }
+
+  function runSheet() {
+    var item = sheet[choice];
+    if (!item.stay) closeSheet();
+    item.run();
+    if (item.stay && sheet) focusSheet(choice);
+  }
+
+  function sheetKeys(code, event) {
+    if (code === KEY.LEFT && choice) focusSheet(choice - 1);
+    if (code === KEY.RIGHT && choice < sheet.length - 1) focusSheet(choice + 1);
+    if (code === KEY.OK && !event.repeat) runSheet();
+    if (code === KEY.PLAY && screen === "player") { closeSheet(); Player.resume(); }
+    if (screen === "library" && (code === KEY.UP || code === KEY.DOWN)) closeSheet();
   }
 
   function nextBackground() {
-    toast("Background: " + Backdrop.next());
+    Backdrop.next();
     Player.publishOptions();
+    toast("Background: " + Backdrop.label());
+  }
+
+  function text(value) { return function () { return value; }; }
+
+  function songSheet() {
+    var item = cards[focus];
+    if (!item) return;
+    if (item.queue || !item.song.is_analyzed) return select();
+    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }]);
+  }
+
+  function pauseSheet() {
+    Player.pause();
+    var items = [
+      { label: text("Continue"), run: Player.resume },
+      { label: function () { return "Background: " + Backdrop.label(); }, stay: true, run: function () { Backdrop.next(); Player.publishOptions(); } },
+      { label: function () { return "Original singer: " + (Player.guide() ? "on" : "off"); }, stay: true, run: Player.toggleGuide },
+      { label: text("From the start"), run: function () { Player.seek(0); Player.resume(); } }
+    ];
+    if (queue.length) items.push({ label: text("Next song"), run: playNext });
+    items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
+    openSheet(items);
   }
 
   function libraryKeys(code, event) {
@@ -401,7 +463,7 @@
     // Down on the row above a short last row goes to its last song.
     if (code === KEY.DOWN) setFocus(Math.floor(focus / COLUMNS) < Math.floor((cards.length - 1) / COLUMNS) ? Math.min(focus + COLUMNS, cards.length - 1) : focus);
     if (code === KEY.PLAY) select();
-    if (code === KEY.OK && !event.repeat) hold(addToQueue);
+    if (code === KEY.OK && !event.repeat) songSheet();
     if (code === KEY.GREEN && !event.repeat) addToQueue();
     if (code === KEY.YELLOW) showSetup();
   }
@@ -411,20 +473,23 @@
       if (code === KEY.OK && !event.repeat) playNext();
       return;
     }
-    if (code === KEY.OK && !event.repeat) hold(nextBackground);
+    if (code === KEY.OK && !event.repeat && Player.ready()) pauseSheet();
     if (code === KEY.PLAY) Player.resume();
     if (code === KEY.PAUSE) Player.pause();
     if (code === KEY.STOP) leave();
     if (code === KEY.NEXT && queue.length) playNext();
     if (code === KEY.LEFT) Player.skip(-10);
     if (code === KEY.RIGHT) Player.skip(10);
-    if (code === KEY.UP) Player.changeGuide(0.1);
-    if (code === KEY.DOWN) Player.changeGuide(-0.1);
-    if (code === KEY.RED && !event.repeat) Player.toggleGuide();
+    if (code === KEY.UP && !event.repeat) nextBackground();
+    if ((code === KEY.DOWN || code === KEY.RED) && !event.repeat) {
+      Player.toggleGuide();
+      toast("Original singer " + (Player.guide() ? "on" : "off"));
+    }
   }
 
   function back() {
     if (!$("remote").hidden) $("remote").hidden = true;
+    else if (sheet && screen === "library") closeSheet();
     else if (screen === "player") leave();
     else if (screen === "connect" && cards.length && !$("setup").hidden) { document.activeElement.blur(); show("library"); }
     else {
@@ -441,16 +506,8 @@
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
     event.preventDefault();
     if (!$("remote").hidden) { if (code === KEY.OK && !event.repeat) toggleRemote(); return; }
-    if (screen === "library") libraryKeys(code, event); else playerKeys(code, event);
-  });
-
-  document.addEventListener("keyup", function (event) {
-    if (event.keyCode !== KEY.OK || !holdTimer) return;
-    clearTimeout(holdTimer);
-    holdTimer = null;
-    if (!$("remote").hidden) return;
-    if (screen === "library") select();
-    if (screen === "player") Player.toggle();
+    if (sheet) sheetKeys(code, event);
+    else if (screen === "library") libraryKeys(code, event); else playerKeys(code, event);
   });
 
   Array.prototype.forEach.call(document.querySelectorAll(".action"), function (action, index) {

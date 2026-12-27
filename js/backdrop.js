@@ -6,7 +6,7 @@ var Backdrop = (function () {
     { key: "lights", label: "Lights" }, { key: "equalizer", label: "Equalizer" }, { key: "waves", label: "Waves" },
     { key: "stars", label: "Stars" }, { key: "rings", label: "Rings" }, { key: "black", label: "Black" }
   ];
-  var style = localStorage.getItem("background") || "lights", on = false;
+  var style = "lights", on = false;
   var colors = ["#8a6a1c", "#3a3260", "#5b4a86"];
   var analyser = null, bins = null, bass = 0, middle = 0, treble = 0, average = 0;
   var stars = [], rings = [], phase = 0, last = 0, beatAt = 0, bars = [];
@@ -124,14 +124,15 @@ var Backdrop = (function () {
     draws[style](paint, step, now);
   }
 
+  select(localStorage.getItem("background") || style);
+
   return {
     styles: STYLES, select: select, setColors: setColors, connect: connect, draw: draw,
     current: function () { return style; },
+    label: function () { return STYLES.filter(function (s) { return s.key === style; })[0].label; },
     next: function () {
       var i = STYLES.map(function (s) { return s.key; }).indexOf(style);
-      var chosen = STYLES[(i + 1) % STYLES.length];
-      select(chosen.key);
-      return chosen.label;
+      select(STYLES[(i + 1) % STYLES.length].key);
     },
     // The songs screen has no music to follow, so it always gets the lights.
     playing: function (value) { on = value; show(); }

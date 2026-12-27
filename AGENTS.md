@@ -14,6 +14,8 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
 - `js/turns.js`: which lines are for which singer. Nightingale's lyrics have no singer in them (checked 2026-12-27)
 - `js/range.js`: learns each singer's range (`localStorage` `ranges`) and suggests a key, from how long a song stays
   on each note (`songs`). `heard` in `js/singer.js` keeps the notes tried and hit in the singer's own octave
+- `js/stretch.js`: slower sound for practising (`setLoop` and `slowDown` in `js/player.js`); `js/delay.js`: measures how
+  late a microphone is with a tune from the TV itself. Kept in `localStorage` `delays`, by phone name
 - `js/phones.js` and `phone-mic/`: phones as microphone; `js/covers.js`: missing covers
 - `phone-app/`: the same microphone as an Android app, plain Java without Gradle or libraries. `Pitch.java` is
   `js/pitch.js` in Java: change both. It talks plain http to phone-mic. It reads the code on the TV with ZXing.
@@ -26,6 +28,7 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
   -fcf-protection=none -Wl,-soname,libtinyalsav2.so -Wl,--hash-style=both -Wl,-z,max-page-size=16384`, push it over
   `/vendor/lib64/libtinyalsav2.so` and run `setprop ctl.restart vendor.audio-hal`. For the camera:
   `-camera-back imagefile:<picture 1280x720>`; only the left part shows, with its middle at about x = 363.
+  `phone-mic/songs.html` is the songs page for browsers and, in a WebView over http, for the Android app.
   Always test the apk that `build.sh` makes: R8 can remove code that is only used on the phone.
 - `js/backdrop.js`: backgrounds
 - `js/app.js`: server address, song grid, queue, keys
@@ -88,7 +91,12 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - Phone microphone: `phone-mic/server.js` answers http and https on one port. The TV uses
   http (it refuses our own certificate), phones need https for the microphone. Notes go
   by POST and server-sent events, not WebSocket, so that a phone only has to accept the
-  certificate for the page. `PHONE_LATENCY` in `singer.js` is a guess until tried on a TV.
+  certificate for the page. `PHONE_LATENCY` in `singer.js` is a guess, used until **Microphone delay** measured one.
+- Names in the queue: the TV's own (`names`), then those from phone-mic (event `singers`), then whoever requested the
+  song at KaraokeDock (`wishers`). phone-mic forgets its names when it restarts.
+- Tests against a real server: block writing at `window.fetch`, not in `Api`. `Api.setKey` calls the server from inside
+  `js/api.js`, so a replaced `Api.command` does not catch it (2026-12-27: a test changed the key of a song).
+- 0.6.0 was only tested in Chrome and the Android emulator with made-up voices (2026-12-27).
 - Test it with Chrome's `--use-file-for-fake-audio-capture=<wav>`. A made-up stream from a
   second AudioContext gives mostly silence.
 - Two singers were only tested in Chrome with made-up microphones (2026-12-27): two

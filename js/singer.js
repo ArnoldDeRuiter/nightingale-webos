@@ -3,17 +3,19 @@ var Singer = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var BEFORE = 1.6, AFTER = 4.4;         // seconds on the lane before and after now
   var LATENCY = 0.1;                     // a microphone hears you a little later
-  var PHONE_LATENCY = 0.15;              // and a phone still has to send it
+  var PHONE_LATENCY = 0.15;              // and a phone still has to send it. Both only until js/delay.js measured them.
+  var delays = {};                       // "tv", "phone:Anna", and "phone": the last phone that was measured
+  try { delays = JSON.parse(localStorage.getItem("delays")) || {}; } catch (e) {}
   var WIDTH = 1740, HEIGHT = 250, MARGIN = 26;
   var notes = [], middle = 60, span = 14, first = 0;
   var COLORS = [["#ffd166", "#ff7a6b"], ["#6fd3ff", "rgba(111, 211, 255, .45)"]];   // on the note, and off it
   var streams = [], inputs = [], small = new Float32Array(1024);
   var wanted = 1, attempt = 0, opening = false, context = null;
-  var singers = [], passed = [], last = 0;
+  var singers = [], passed = [], last = 0, counting = true;
   var lines = [], places = null, owners = null;   // when two singers take turns: who has which line, and which note
 
   function reset() {
-    notes = []; passed = []; last = first = 0;
+    notes = []; passed = []; last = first = 0; counting = true;
     lines = []; places = owners = null;
     singers = [0, 1].map(function () { return { trail: [], earned: [], heard: {} }; });
     $("score").textContent = "";
@@ -66,10 +68,11 @@ var Singer = (function () {
   function voices() {
     var own = inputs.slice(), phones = Phones.names().length;
     return [0, 1].map(function (place) {
-      if (Phones.name(place)) return { latency: PHONE_LATENCY, name: Phones.name(place), note: function () { return Phones.note(place); } };
+      var name = Phones.name(place), key = "phone:" + name;
+      if (name) return { latency: delays[key] || delays.phone || PHONE_LATENCY, key: key, name: name, note: function () { return Phones.note(place); } };
       if (phones && (wanted === 1 || phones === 2)) return null;
       var input = own.shift();
-      return input ? { latency: LATENCY, note: function () { return listen(input); } } : null;
+      return input ? { latency: delays.tv || LATENCY, key: "tv", note: function () { return listen(input); } } : null;
     });
   }
 
@@ -160,38 +163,41 @@ var Singer = (function () {
   function sum(list) { return list.reduce(function (total, value) { return total + (value || 0); }, 0); }
 
   // Compares a few moments a second, about as often as the notes were measured.
-  function judge(now) {
+  function judge(now, speed) {
     if (Math.abs(now - last) < 0.04) return;
     var sing = voices();
     if (!sing[0] && !sing[1]) return;
-    var step = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY;
+    var step = Math.min(0.1, Math.max(0, now - last)), at = now - LATENCY * speed;
     // Sung again after going back: only the last time counts.
-    if (now < last) [passed].concat(singers.map(function (singer) { return singer.earned; })).forEach(function (list) {
+    if (counting && now < last) [passed].concat(singers.map(function (singer) { return singer.earned; })).forEach(function (list) {
       while (list.length && notes[list.length - 1].end > at) list.pop();
     });
     last = now;
     var current = noteAt(at);
-    if (current >= 0) passed[current] = (passed[current] || 0) + step;
+    if (counting && current >= 0) passed[current] = (passed[current] || 0) + step;
     sing.forEach(function (voice, i) {
       if (!voice) return;
-      var at = now - voice.latency, index = noteAt(at), target = notes[index];
+      var at = now - voice.latency * speed, index = noteAt(at), target = notes[index];
       var singer = singers[i], trail = singer.trail, sung = voice.note(), good = 0;
       if (voice.name) singer.name = voice.name;
       if (target && !sings(i, index)) sung = 0;
       if (target && sung) {
         // Where this voice would sing the note, for the key that suits it.
-        var reach = Math.round(near(target.note, sung)), heard = singer.heard[reach] = singer.heard[reach] || [0, 0];
+        var reach = Math.round(near(target.note, sung));
         sung = near(sung, target.note);
         var off = Math.abs(sung - target.note);
         good = off <= 1 ? 1 : off <= 2 ? 0.5 : 0;
-        singer.earned[index] = (singer.earned[index] || 0) + step * good;
-        heard[0] += step;
-        if (good) heard[1] += step;
+        if (counting) {
+          var heard = singer.heard[reach] = singer.heard[reach] || [0, 0];
+          singer.earned[index] = (singer.earned[index] || 0) + step * good;
+          heard[0] += step;
+          if (good) heard[1] += step;
+        }
       } else if (sung) sung = near(sung, trail.length && trail[trail.length - 1].note || middle);
       trail.push({ at: at, note: sung, good: good });
       while (trail.length && (trail[0].at < at - BEFORE || trail[0].at > at)) trail.shift();
     });
-    if (current >= 0) showScore(sing);
+    if (counting && current >= 0) showScore(sing);
   }
 
   function showScore(sing) {
@@ -217,8 +223,9 @@ var Singer = (function () {
     paint.fill();
   }
 
-  function draw(now, playing) {
-    if (playing) judge(now);
+  // speed: how fast the song goes, below 1 when practising slowly.
+  function draw(now, playing, speed) {
+    if (playing) judge(now, speed || 1);
     var paint = $("lane").getContext("2d"), scale = WIDTH / (BEFORE + AFTER), x0 = BEFORE * scale;
     paint.clearRect(0, 0, WIDTH, HEIGHT);
     if (!notes.length) return;
@@ -255,16 +262,40 @@ var Singer = (function () {
     navigator.mediaDevices.addEventListener("devicechange", function () { if (context && Player.active()) openMicrophone(context); });
   }
 
+  // How every line went for the singer in this place: 0 to 1, or null when it was skipped or for the other one.
+  function lineScores(place) {
+    var line = Turns.owners(notes, lines, lines.map(function (l, i) { return i; }));
+    var all = lines.map(function () { return { whole: 0, passed: 0, earned: 0 }; });
+    if (!lines.length) return [];
+    notes.forEach(function (note, i) {
+      if (!sings(place, i)) return;
+      all[line[i]].whole += note.end - note.start;
+      all[line[i]].passed += passed[i] || 0;
+      all[line[i]].earned += singers[place].earned[i] || 0;
+    });
+    return all.map(function (l) { return l.whole > 0.3 && l.passed > l.whole / 2 ? Math.min(1, l.earned / l.passed) : null; });
+  }
+
   Phones.onChange(function () { showMicrophone(); });
   reset();
 
   return {
-    reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw, open: openMicrophone, close: closeMicrophone,
+    reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw,
+    // Off while practising: only the song itself counts.
+    count: function (on) { counting = on; },
+    // For the delay test: [{ key, name, note }], of the microphones that are there now.
+    microphones: function () { return voices().filter(Boolean); },
+    setDelay: function (key, seconds) {
+      delays[key] = seconds;
+      if (key !== "tv") delays.phone = seconds;
+      localStorage.setItem("delays", JSON.stringify(delays));
+    },
+    open: openMicrophone, close: closeMicrophone,
     // Out of 1000 for the whole song, as Nightingale keeps them. Nobody is in it who did not sing.
     scores: function () {
       return singers.map(function (singer, i) {
         var whole = own(i, notes).reduce(function (total, note) { return total + note.end - note.start; }, 0);
-        return { color: ["Yellow", "Blue"][i], name: singer.name, heard: singer.heard, score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
+        return { color: ["Yellow", "Blue"][i], name: singer.name, heard: singer.heard, lines: lineScores(i), score: Math.min(1000, Math.round(1000 * sum(singer.earned) / Math.max(1, whole))) };
       }).filter(function (result) { return result.score >= 10 && sum(passed) > 5; });
     }
   };

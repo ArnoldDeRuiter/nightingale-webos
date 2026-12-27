@@ -5,7 +5,7 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://...", "phones": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 6, PARTY_SECONDS = 12, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 15, PARTY_SECONDS = 12, REPORT_SECONDS = 10, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
@@ -15,13 +15,17 @@
   var sheet = null, choice = 0;   // the open row of choices, and the focused one
   var names = {};         // who sings what is in the queue
   var naming = {};        // what to do with the typed name of a new singer
-  var asked = {};         // the question who sang
+  var asked = { wait: function () {} };   // the question who sang
+  var onOk = null;        // after a song: what OK does when there is no row of choices
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
   function show(name) {
     closeSheet();
     closeFind();
     $("singer").hidden = $("party").hidden = true;
+    closeCheck();
+    closeAfter();
+    $("player").classList.remove("after");
     screen = name;
     ["connect", "library", "request", "player"].forEach(function (id) { $(id).hidden = id !== name; });
     Backdrop.playing(name === "player");
@@ -29,7 +33,7 @@
 
   // ---- OLED care
 
-  function idle() { document.body.classList.add("idle"); $("remote").hidden = $("party").hidden = true; }
+  function idle() { closeCheck(); document.body.classList.add("idle"); $("remote").hidden = $("party").hidden = true; }
 
   // Call on every sign of life. True when it woke the screen up: that button press then does nothing else.
   function awake() {
@@ -190,11 +194,29 @@
 
   function nameKey(entry) { return entry.id + "|" + entry.song.file_hash; }
 
-  function singerOf(entry) { return names[nameKey(entry)] || ""; }
+  // Chosen on the TV ("" for nobody), on a phone, or by whoever requested the song.
+  function singerOf(entry) {
+    var key = nameKey(entry);
+    return key in names ? names[key] : Phones.singerOf(key) || wishers[plain(entry.song.title + "|" + entry.song.artist)] || "";
+  }
+
+  var wishers = {};       // who requested a song that became ready: { "title|artist": name }
+
+  function loadWishers() {
+    if (!Api.canRequest() || !queue.some(function (entry) { return !singerOf(entry) && !(nameKey(entry) in names); })) return;
+    Api.ask("").then(function (state) {
+      wishers = {};
+      state.wishes.forEach(function (wish) {
+        if (wish.status === "ready" && wish.requested_by && wish.requested_by !== "TV") wishers[plain(wish.title + "|" + wish.artist)] = wish.requested_by;
+      });
+      showTitle();
+      if (!$("upnext").hidden) showNext();
+    }).catch(function () {});
+  }
 
   function setName(entry, name) {
     var kept = {};
-    queue.forEach(function (old) { if (singerOf(old)) kept[nameKey(old)] = singerOf(old); });
+    queue.forEach(function (old) { if (nameKey(old) in names) kept[nameKey(old)] = names[nameKey(old)]; });
     names = kept;
     names[nameKey(entry)] = name;
     localStorage.setItem("names", JSON.stringify(names));
@@ -303,7 +325,7 @@
   // Asks who sang, one singer after the other. Without an answer the evening goes on and nothing is saved.
   function askSingers(results, song, done) {
     var result = results[0], again = askSingers.bind(null, results, song, done);
-    if (!result) return done();
+    if (!result) { asked = { wait: function () {} }; return done(); }
     function next() { closeSheet(); $("singer").hidden = true; askSingers(results.slice(1), song, done); }
     function save(name) {
       Range.add(name, result.heard);
@@ -320,6 +342,7 @@
     asked.save = function (name) {
       Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); result.name = ""; again(); });
     };
+    showReport([result]);
     $("status").textContent = (results.length > 1 || result.taken ? result.color + ": " : "Score: ") + Math.round(result.score / 10) + "\n" + (result.name || "Who sang?");
     asked.wait();
     if (result.name) return asked.save(result.name);
@@ -500,7 +523,7 @@
     Api.command("add_playback_queue_entry", {
       fileHash: item.song.file_hash, sourceId: item.song.source_id, tempo: item.song.tempo, keyOffset: item.song.key_offset, addToFront: false
     }).then(function (entries) {
-      if (name) setName(entries[entries.length - 1], name);
+      setName(entries[entries.length - 1], name);
       setQueue(entries);
       showTitle();
       toast("Added: " + item.song.title + (name && " for " + name));
@@ -511,7 +534,9 @@
 
   function setQueue(entries) {
     queue = entries;
+    loadWishers();
     if (screen === "library") render();
+    if (!$("upnext").hidden) showNext();
     if (Player.active()) Player.publishStatus();
   }
 
@@ -528,7 +553,7 @@
     if (onStage) $("song-artist").textContent += " · " + onStage;
   }
 
-  function playNext() {
+  function playNext(key) {
     clearInterval(nextTimer);
     var entry = queue[0], last = Player.song(), singer = entry && singerOf(entry);
     if (!entry) return leave();
@@ -537,7 +562,7 @@
     Api.command("remove_playback_queue_entry", { id: entry.id }).then(function (entries) {
       queue = entries;
       // The list knows the key the song has now, the queue the one that was asked for.
-      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, entry.keyOffset, singer);
+      play(songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song, key === undefined ? entry.keyOffset : key, singer);
     }).catch(function (error) { toast(error.message); });
   }
 
@@ -557,21 +582,105 @@
     var song = Player.song(), results = Singer.scores();
     ["line", "next", "countdown"].forEach(function (id) { $(id).textContent = ""; });
     if (results.length === 1 && !results[0].name) results[0].name = onStage;
-    askSingers(results, song, function () { showResult(results.length ? best(song.file_hash) : ""); });
+    var began = Date.now(), all = results.slice(), after = function () { showResult(results.length ? best(song.file_hash) : ""); };
+    onOk = null;
+    $("player").classList.add("after");
+    $("lane").getContext("2d").clearRect(0, 0, 1740, 250);
+    askSingers(results, song, function () {
+      $("status").textContent = "";
+      // Who had to type or choose a name saw their lines meanwhile.
+      if (!all.length || (all.length === 1 && Date.now() - began > 6000) || !showReport(all)) return after();
+      wait(REPORT_SECONDS, function () {}, after);
+    });
   };
 
-  function showResult(result) {
-    if (!queue.length && !result) return leave();
-    var party = !!result && evening().length > 1, left = party ? PARTY_SECONDS : NEXT_SECONDS;
-    if (party) showParty();
-    function tick() {
-      if (left === 0) return playNext();   // back to the songs when the queue is empty
-      $("status").textContent = (result && "★ " + result + "\n") + (queue.length ? "Next: " + (singerOf(queue[0]) && singerOf(queue[0]) + ", ") + queue[0].song.title + "\n" + left : "");
-      left--;
-    }
+  // ---- After a song
+
+  function closeAfter() { $("report").hidden = $("upnext").hidden = true; onOk = null; }
+
+  // Counts down; OK does not wait for it.
+  function wait(left, tick, done) {
+    onOk = function () { clearInterval(nextTimer); done(); };
     clearInterval(nextTimer);
-    tick();
-    nextTimer = setInterval(tick, 1000);
+    tick(left);
+    nextTimer = setInterval(function () { if (--left <= 0) onOk(); else tick(left); }, 1000);
+  }
+
+  function element(kind, parent, words, name) {
+    var made = document.createElement(kind);
+    if (words) made.textContent = words;
+    if (name) made.className = name;
+    parent.appendChild(made);
+    return made;
+  }
+
+  // Every line as a bar, the best line, and the two that need practice.
+  function showReport(results) {
+    $("report").textContent = "";
+    results.forEach(function (result) {
+      var sung = result.lines.map(function (score, index) { return { score: score, text: Player.line(index) }; });
+      var order = sung.filter(function (line) { return line.score !== null; }).sort(function (a, b) { return b.score - a.score; }), said = {};
+      order = order.filter(function (line) { var key = plain(line.text), first = !said[key]; said[key] = true; return first; });
+      if (order.length < 4) return;
+      var part = element("div", $("report"), "", "singer");
+      part.style.color = result.color === "Blue" ? "#6fd3ff" : "#ffd166";
+      element("h3", part, (result.name ? result.name + " · " : "") + Math.round(result.score / 10));
+      var bars = element("div", part, "", "bars");
+      sung.forEach(function (line) {
+        var bar = element("i", bars, "", line.score === null ? "skipped" : line.score < 0.6 ? "weak" : "");
+        if (line.score !== null) bar.style.height = Math.round(8 + 102 * line.score) + "px";
+      });
+      function row(label, line) {
+        var words = element("p", part);
+        element("b", words, label + " " + Math.round(100 * line.score));
+        words.appendChild(document.createTextNode(line.text));
+      }
+      row("Best line", order[0]);
+      order.slice(-2).reverse().forEach(function (line) { if (line.score < 0.8) row("To practise", line); });
+    });
+    $("report").hidden = !$("report").children.length;
+    return !$("report").hidden;
+  }
+
+  var suggested = {};     // the key that suits the next singer: { entry, steps }
+
+  function listed(entry) { return songs.filter(function (song) { return song.file_hash === entry.song.file_hash; })[0] || entry.song; }
+
+  // The next song in the queue: who, what, and in which key.
+  function showNext() {
+    var entry = queue[0];
+    if (!entry) { $("upnext").hidden = true; return closeSheet(); }
+    var singer = singerOf(entry), song = listed(entry), cover = coverOf(song), range = singer && Range.of(singer);
+    $("upnext-title").textContent = song.title;
+    $("upnext-cover").hidden = !cover;
+    if (cover && $("upnext-cover").src !== cover) $("upnext-cover").src = cover;
+    $("upnext").hidden = false;
+    if (suggested.entry !== nameKey(entry) + singer) {
+      var mine = suggested = { entry: nameKey(entry) + singer };
+      if (range) Player.notesOf(song).then(function (notes) {
+        mine.steps = Range.steps(notes, range);
+        if (mine === suggested && !$("upnext").hidden) showNext();
+      }).catch(function () {});
+    }
+    var other = suggested.steps !== undefined && suggested.steps !== entry.keyOffset;
+    $("upnext-key").textContent = song.artist + " · key: " + keyName(entry.keyOffset) + (suggested.steps === entry.keyOffset ? ", best for " + singer : "");
+    var stay = sheet ? choice : 0, items = [{ label: text("Start now"), run: function () { playNext(); } }];
+    if (other) items.push({ label: text("Key: " + keyName(suggested.steps) + ", best for " + singer), run: function () { playNext(suggested.steps); } });
+    openSheet(items);
+    focusSheet(Math.min(stay, items.length - 1));
+  }
+
+  function showResult(result) {
+    closeAfter();
+    if (!queue.length && !result) return leave();
+    if (result && evening().length > 1) showParty();
+    if (queue.length) showNext();
+    // Back to the songs when the queue is empty.
+    wait(queue.length ? NEXT_SECONDS : PARTY_SECONDS, function (left) {
+      var singer = queue.length ? singerOf(queue[0]) : "";
+      $("status").textContent = queue.length ? "" : "★ " + result;
+      $("upnext-head").textContent = "Next" + (singer && ": " + singer) + " · " + left + (result && $("party").hidden ? "    ★ " + result : "");
+    }, function () { playNext(); });
   }
 
   // ---- Requests
@@ -685,10 +794,53 @@
     $("remote").hidden = false;
   }
 
+  // ---- Microphone delay
+
+  var checking = null;    // the microphones being measured
+
+  function showCheck() {
+    closeSheet();
+    checking = { state: "ready" };
+    Singer.open(Player.audio(), Player.singers() === "1" ? 1 : 2);
+    Player.audio().resume();
+    $("check-text").textContent = "Hold the microphone or phone close to the speaker. On a phone, press Sing first.\nThen press OK: you hear a short tune.";
+    $("check").hidden = false;
+  }
+
+  function closeCheck() {
+    if (!checking) return;
+    checking = null;
+    Delay.stop();
+    $("check").hidden = true;
+    if (!Player.active()) Singer.close();
+  }
+
+  function runCheck() {
+    var mine = checking, microphones = Singer.microphones();
+    if (mine.state === "done") return closeCheck();
+    if (mine.state === "busy") return;
+    if (!microphones.length) { $("check-text").textContent = "No microphone found. Connect one, or press Sing on your phone.\nThen press OK."; return; }
+    mine.state = "busy";
+    $("check-text").textContent = "Listening…";
+    Delay.measure(Player.audio(), microphones, function (delays) {
+      if (mine !== checking) return;
+      awake();
+      var heard = delays.some(function (delay) { return delay !== null; });
+      mine.state = heard ? "done" : "ready";
+      $("check-text").textContent = delays.map(function (delay, i) {
+        if (delay !== null) Singer.setDelay(microphones[i].key, delay);
+        return (microphones[i].name || "Microphone") + ": " + (delay === null ? "did not hear the tune" : delay.toFixed(2) + " seconds, saved");
+      }).join("\n") + (heard ? "\nThe score takes this into account from now on." : "\nTurn the sound up, hold it closer and press OK.");
+    });
+  }
+
+  $("check").addEventListener("click", runCheck);
+
   function showMore() {
     openSheet([
       { label: text("Phone remote"), run: toggleRemote },
       { label: text("Sing with your phone"), run: showPhoneMic },
+      { label: text("Microphone delay"), run: showCheck },
       { label: text("Top singers"), run: function () { if (!showParty()) toast("Nobody has a score this evening yet"); } },
       { label: text("Server"), run: showSetup }
     ]);
@@ -777,6 +929,7 @@
     if (code === KEY.RIGHT && choice < sheet.length - 1) focusSheet(choice + 1);
     if (code === KEY.OK && !event.repeat) runSheet();
     if (Player.finished()) asked.wait();
+    if (code === KEY.PLAY && !$("upnext").hidden) return playNext();
     if (code === KEY.PLAY && screen === "player" && !Player.finished()) { closeSheet(); Player.resume(); }
     if (screen === "library" && (code === KEY.UP || code === KEY.DOWN)) closeSheet();
   }
@@ -851,14 +1004,28 @@
     openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); })]);
   }
 
+  function speedName() { return { 1: "normal", 0.85: "slower", 0.7: "slowest" }[Player.speed()]; }
+
+  function practiceSheet() {
+    openSheet([
+      { label: text("Go on"), run: Player.resume },
+      { label: function () { return "Speed: " + speedName(); }, stay: true, run: Player.nextSpeed },
+      { label: function () { return "Repeat: " + (Player.wholeVerse() ? "the verse" : "one line"); }, stay: true, run: Player.toggleVerse },
+      { label: function () { return "Original singer: " + (Player.guide() ? "on" : "off"); }, stay: true, run: Player.toggleGuide },
+      { label: text("Back to the song"), run: Player.endPractice }
+    ]);
+  }
+
   function pauseSheet() {
     Player.pause();
+    if (Player.practising()) return practiceSheet();
     var items = [
       { label: text("Continue"), run: Player.resume },
       { label: function () { return "Background: " + Backdrop.label(); }, stay: true, run: function () { Backdrop.next(); Player.publishOptions(); } },
       { label: function () { return "Original singer: " + (Player.guide() ? "on" : "off"); }, stay: true, run: Player.toggleGuide },
       { label: text("From the start"), run: function () { Player.seek(0); Player.resume(); } }
     ];
+    if (Player.canPractise()) items.splice(1, 0, { label: text("Practise this line"), run: function () { Player.practise(); toast("Practising: this does not count for the score"); } });
     items.push(singersItem(), keyItem(Player.song(), Player.changeKey));
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
@@ -888,8 +1055,13 @@
 
   function playerKeys(code, event) {
     if (Player.finished()) {
-      if (code === KEY.OK && !event.repeat) playNext();
+      if (code === KEY.OK && !event.repeat) { if (onOk) onOk(); else playNext(); }
       return;
+    }
+    if (Player.practising()) {
+      if (code === KEY.LEFT && !event.repeat) Player.movePractice(-1);
+      if (code === KEY.RIGHT && !event.repeat) Player.movePractice(1);
+      if (code === KEY.LEFT || code === KEY.RIGHT) return;
     }
     if (code === KEY.OK && !event.repeat && Player.ready()) pauseSheet();
     if (code === KEY.PLAY) Player.resume();
@@ -907,10 +1079,12 @@
 
   function back() {
     if (!$("remote").hidden) $("remote").hidden = true;
+    else if (checking) closeCheck();
     else if (!$("party").hidden && screen === "library") $("party").hidden = true;
     else if (sheet && screen === "library") closeSheet();
     else if (!$("singer").hidden) { $("singer").hidden = true; naming.cancel(); }
     else if (screen === "library" && (finding() || filter)) { closeFind(); setFilter(""); setFocus(focus); }
+    else if (Player.practising()) { closeSheet(); Player.endPractice(); }
     else if (screen === "player") leave();
     else if (screen === "request") { document.activeElement.blur(); show("library"); setFocus(focus); refresh(); }
     else if (screen === "connect" && cards.length && !$("setup").hidden) { document.activeElement.blur(); show("library"); }
@@ -935,6 +1109,7 @@
     }
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
     event.preventDefault();
+    if (checking) { if (code === KEY.OK && !event.repeat) runCheck(); return; }
     if (!$("remote").hidden) { if (code === KEY.OK && !event.repeat) toggleRemote(); return; }
     if (!$("party").hidden && screen === "library") { if (!event.repeat) $("party").hidden = true; return; }
     if (sheet) sheetKeys(code, event);
@@ -957,6 +1132,7 @@
 
   // webOS freezes an app that is not on the screen.
   document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); });
+  Phones.onChange(function () { showTitle(); if (!$("upnext").hidden) showNext(); });
   Covers.onFound(function () { if (screen === "library") render(); });
   setInterval(refresh, 30000);
   setInterval(function () { if (Object.keys(preparing).length) refresh(); }, 5000);

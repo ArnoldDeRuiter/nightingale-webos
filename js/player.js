@@ -8,6 +8,7 @@ var Player = (function () {
   var offset = 0, startedAt = 0, playing = false, finished = false;
   var lines = [], turns = null, shown = -1, words = [], frame = 0, countdown = "";
   var published = 0, quiet = null;
+  var SPEEDS = [1, 0.85, 0.7], loop = null, speed = 1, whole = false;   // practising: which lines, how fast, a line or a verse
   var hooks = { started: function () {}, ended: function () {}, failed: function () {}, hasNext: function () { return false; } };
 
   function audio() {
@@ -26,7 +27,7 @@ var Player = (function () {
   function duration() { return music ? music.duration : song ? song.duration_secs : 0; }
   function position() {
     if (!playing) return offset;
-    return Math.max(0, Math.min(duration(), offset + context.currentTime - startedAt));
+    return Math.max(0, Math.min(duration(), offset + (context.currentTime - startedAt) * pace()));
   }
 
   // ---- Sound
@@ -50,11 +51,14 @@ var Player = (function () {
     sources = [];
   }
 
+  function pace() { return loop && loop.slow ? speed : 1; }
+
   function start(at) {
     stopSources();
     offset = Math.max(0, Math.min(at, duration()));
-    startedAt = connect(music, output, offset);
-    if (vocals) connect(vocals, guideGain, offset);
+    var slow = loop && loop.slow, from = slow ? (offset - loop.from) / speed : offset;
+    startedAt = connect(slow ? slow[0] : music, output, from);
+    if (slow ? slow[1] : vocals) connect(slow ? slow[1] : vocals, guideGain, from);
     playing = true;
     hooks.started();
   }
@@ -120,9 +124,10 @@ var Player = (function () {
     var now = position();
     var index = 0;
     while (index < lines.length && lines[index].end + 0.25 < now) index++;
+    if (loop) index = Math.max(loop.first, Math.min(loop.last, index));
     if (index !== shown) showLine(index);
     showCountdown(lines[index] && music ? lines[index].start - now : 0);
-    Singer.draw(now, playing);
+    if (!finished) Singer.draw(now, playing, pace());
     Backdrop.draw();
     words.forEach(function (word) {
       var filled = now >= word.end ? 1 : now <= word.start ? 0 : (now - word.start) / (word.end - word.start);
@@ -137,7 +142,8 @@ var Player = (function () {
       $("played").style.transform = "scaleX(" + (duration() ? now / duration() : 0) + ")";
       publishProgress();
     }
-    if (playing && music && now >= duration() - 0.05) finish();
+    if (playing && loop) { if (now >= loop.to) start(loop.from); }
+    else if (playing && music && now >= duration() - 0.05) finish();
   }
 
   // ---- Phone remote
@@ -247,7 +253,7 @@ var Player = (function () {
         return singer.then(function (voice) {
           if (!current() || !voice) return;
           vocals = voice;
-          if (playing) connect(vocals, guideGain, position());
+          if (playing && !loop) connect(vocals, guideGain, position());
           if (Singer.hasNotes()) return;
           return Pitch.notes(voice).then(function (notes) {
             if (!current()) return;
@@ -279,6 +285,7 @@ var Player = (function () {
     if (!music || finished) return;
     if (steps === song.key_offset) return resume();
     pause();
+    endLoop();
     var mine = ++load, before = song.key_offset;
     music = vocals = null;
     changing(steps).then(function () {
@@ -295,6 +302,7 @@ var Player = (function () {
     song = music = vocals = null;
     lines = []; turns = null; words = []; shown = -1; countdown = "";
     offset = 0; playing = finished = false;
+    endLoop();
     Singer.reset();
     if (!silent) Singer.close();
     ["line", "next", "countdown", "status"].forEach(function (id) { $(id).textContent = ""; });
@@ -314,6 +322,7 @@ var Player = (function () {
   function resume() {
     if (playing || !music || finished) return;
     audio().resume();
+    if (loop && speed < 1 && !loop.slow) return slowDown();
     start(offset);
     showControls();
     publishStatus();
@@ -321,13 +330,81 @@ var Player = (function () {
 
   function seek(seconds) {
     if (!music || finished) return;
+    if (loop) { pause(); endLoop(); offset = seconds; return resume(); }
     var at = Math.max(0, Math.min(seconds, duration() - 0.1));
     if (playing) start(at); else offset = at;
     published = 0;
     showControls();
   }
 
+  // ---- Practising: a line or a verse again and again, slower when wanted. It does not count for the score.
+
+  // A verse ends at a pause, or when it gets long.
+  function verses() {
+    var list = [];
+    lines.forEach(function (line, i) {
+      var verse = list[list.length - 1];
+      if (verse && line.start - lines[i - 1].end <= 4 && line.end - lines[verse.first].start <= 30) verse.last = i;
+      else list.push({ first: i, last: i });
+    });
+    return list;
+  }
+
+  function setLoop(index) {
+    index = Math.max(0, Math.min(lines.length - 1, index));
+    var part = whole ? verses().filter(function (verse) { return index <= verse.last; })[0] : { first: index, last: index };
+    loop = { first: part.first, last: part.last, from: Math.max(0, lines[part.first].start - 1.2), to: Math.min(duration() - 0.05, lines[part.last].end + 0.5) };
+    offset = loop.from;
+    Singer.count(false);
+    $("player").classList.add("practice");
+  }
+
+  function endLoop() {
+    if (loop) $("status").textContent = "";
+    loop = null;
+    Singer.count(true);
+    $("player").classList.remove("practice");
+  }
+
+  // Makes the slow sound of this part first, which takes a moment.
+  function slowDown() {
+    var mine = loop, now = load;
+    var part = function (sound) { return sound ? Stretch.part(context, sound, mine.from, mine.to + 0.1, speed) : null; };
+    $("status").textContent = "…";
+    Promise.all([part(music), part(vocals)]).then(function (sounds) { return sounds; }, function () { speed = 1; return null; }).then(function (sounds) {
+      if (mine !== loop || now !== load) return;
+      $("status").textContent = "";
+      mine.slow = sounds;
+      if (!playing) resume();
+    });
+  }
+
+  // The line that is sung now, or the last one when the next has not begun.
+  function practise() {
+    if (!music || finished || !lines.length) return;
+    var now = position(), index = 0;
+    while (index < lines.length - 1 && lines[index + 1].start <= now) index++;
+    pause();
+    setLoop(index);
+    resume();
+  }
+
+  function moveLoop(steps) {
+    pause();
+    setLoop(steps < 0 ? loop.first - 1 : loop.last + 1);
+    resume();
+  }
+
+  function changeLoop(change) {
+    var was = playing, first = loop.first;
+    pause();
+    change();
+    setLoop(first);
+    if (was) resume();
+  }
+
   function finish() {
+    endLoop();
     offset = duration();
     playing = false;
     finished = true;
@@ -350,6 +427,14 @@ var Player = (function () {
     publishStatus: publishStatus, publishOptions: publishOptions,
     toggle: function () { if (playing) pause(); else resume(); },
     skip: function (seconds) { seek(position() + seconds); },
+    practise: practise, practising: function () { return !!loop; }, movePractice: moveLoop, canPractise: function () { return !!music && lines.length > 0; },
+    endPractice: function () { if (loop) seek(loop.from); },
+    speed: function () { return speed; },
+    nextSpeed: function () { changeLoop(function () { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; }); },
+    wholeVerse: function () { return whole; },
+    toggleVerse: function () { changeLoop(function () { whole = !whole; }); },
+    line: function (index) { return lines[index] ? lines[index].text : ""; },
+    audio: audio,
     skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
     skipOutro: function () { if (song && music && !finished) finish(); },
     singers: mode, notesOf: notesOf,

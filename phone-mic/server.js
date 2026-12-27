@@ -1,12 +1,16 @@
 // Lets a phone be the microphone: it serves the page, takes the notes the phone hears and passes them to the TV app.
+// With NIGHTINGALE_URL phones can also search songs and queue them, and with REQUESTS_URL (KaraokeDock) request new ones.
 // Phones only allow a microphone over https and the TV refuses our own certificate, so one port speaks both.
 const fs = require("fs"), http = require("http"), https = require("https"), net = require("net"), path = require("path");
 const QRCode = require("qrcode");
 
 const PORT = Number(process.env.PORT) || 8443, DATA = process.env.DATA_DIR || "/data";
-const PLACES = 2, GONE_MS = 5000, MAX_BODY = 500;
+const NIGHTINGALE = (process.env.NIGHTINGALE_URL || "").replace(/\/$/, ""), REQUESTS = (process.env.REQUESTS_URL || "").replace(/\/$/, "");
+const SONGS_MS = 15000, SHOWN = 60, TIMEOUT_MS = 10000;
+const PLACES = 2, GONE_MS = 5000, MAX_BODY = 2000;
 const file = (name) => fs.readFileSync(path.join(__dirname, name));
-const pages = { "/": ["text/html; charset=utf-8", file("index.html")], "/pitch.js": ["text/javascript", file("pitch.js")] };
+const html = (name) => ["text/html; charset=utf-8", Buffer.from(String(file(name)).replace("{{songs}}", NIGHTINGALE ? "yes" : ""))];
+const pages = { "/": html("index.html"), "/songs": html("songs.html"), "/pitch.js": ["text/javascript", file("pitch.js")] };
 
 const places = Array(PLACES).fill(null);   // { id, name, seen }
 const screens = new Set();
@@ -33,6 +37,93 @@ function join(id, name) {
   return place;
 }
 
+// ---- Songs
+
+const singers = new Map();                 // "queue entry|song": name, as the TV app writes them
+let songs = [], loaded = 0;
+
+async function call(url, body) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), ...(body && {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(result.error || "The server does not answer"), { known: !!result.error });
+  return result;
+}
+
+const nightingale = (command, args = {}) => call(`${NIGHTINGALE}/api/cmd/${command}`, args);
+const plain = (text) => String(text).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’.]/g, "");
+const key = (entry) => `${entry.id}|${entry.song.file_hash}`;
+
+async function allSongs() {
+  if (Date.now() - loaded < SONGS_MS) return songs;
+  const list = [], take = 500;
+  for (;;) {
+    const page = (await nightingale("load_songs", { params: { filters: {}, skip: list.length, take } })).processed;
+    list.push(...page);
+    if (page.length < take) break;
+  }
+  songs = list.filter((song) => song.is_analyzed).sort((a, b) => a.title.localeCompare(b.title));
+  loaded = Date.now();
+  return songs;
+}
+
+async function search(text) {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  const ready = (await allSongs()).filter((song) => words.every((word) => plain(`${song.title} ${song.artist}`).includes(word)));
+  const result = ready.slice(0, SHOWN).map((song) => ({ hash: song.file_hash, title: song.title, artist: song.artist }));
+  if (!words.length || !REQUESTS) return { songs: result };
+  try {
+    const known = new Set(ready.map((song) => plain(`${song.title}|${song.artist}`)));
+    const others = await call(`${REQUESTS}/api/wishes/search?q=${encodeURIComponent(text)}`);
+    return { songs: result.concat(others.filter((song) => !known.has(plain(`${song.title}|${song.artist}`))).slice(0, 15)
+      .map(({ title, artist, file }) => ({ title, artist, file }))) };
+  } catch {
+    return { songs: result, note: "Songs to request cannot be searched right now." };
+  }
+}
+
+function tellSingers() { tell("singers", Object.fromEntries(singers)); }
+
+async function queue() {
+  const entries = await nightingale("load_playback_queue");
+  return { queue: entries.map((entry) => ({ title: entry.song.title, artist: entry.song.artist, singer: singers.get(key(entry)) || "" })) };
+}
+
+async function add(name, body) {
+  if (body.hash) {
+    const song = (await allSongs()).find((one) => one.file_hash === body.hash);
+    if (!song) throw Object.assign(new Error("This song is gone"), { known: true });
+    const entries = await nightingale("add_playback_queue_entry", {
+      fileHash: song.file_hash, sourceId: song.source_id, tempo: song.tempo, keyOffset: song.key_offset, addToFront: false,
+    });
+    const now = new Set(entries.map(key));
+    for (const old of singers.keys()) if (!now.has(old)) singers.delete(old);
+    singers.set(key(entries[entries.length - 1]), name);
+    tellSingers();
+    return { message: `${song.title} is in the queue, number ${entries.length}.` };
+  }
+  if (!REQUESTS) throw Object.assign(new Error("Requests are not set up"), { known: true });
+  await call(`${REQUESTS}/api/wishes`, { artist: body.artist, title: body.title, file: body.file, requestedBy: name });
+  return { message: `${body.title} is on its way. It joins the queue when it is ready.` };
+}
+
+function songApi(request, response, url) {
+  const send = (work) => work.then((result) => answer(response, 200, result), (error) => {
+    answer(response, 502, { error: error.known ? error.message : "The karaoke server does not answer" });
+  });
+  if (request.method === "GET" && url === "/api/songs") return send(search((new URL(request.url, "http://x").searchParams.get("q") || "").slice(0, 200)));
+  if (request.method === "GET" && url === "/api/queue") return send(queue());
+  if (request.method !== "POST" || url !== "/api/queue") return answer(response, 404, {});
+  // Only our own page can send this type: a web site elsewhere would have to ask the browser first, which says no.
+  if (!/^application\/json/.test(request.headers["content-type"] || "")) return answer(response, 415, {});
+  read(request, (body) => {
+    const name = String(body.name || "").trim().slice(0, 24);
+    if (!name) return answer(response, 400, { error: "Type your name first" });
+    send(add(name, body));
+  });
+}
+
 function answer(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   response.end(JSON.stringify(body));
@@ -48,6 +139,7 @@ function read(request, done) {
 
 function handle(request, response) {
   const secure = !!request.socket.encrypted, url = request.url.split("?")[0], host = request.headers.host || "";
+  if (NIGHTINGALE && url.startsWith("/api/")) return songApi(request, response, url);
   if (request.method === "POST" && url === "/sing") {
     return read(request, (body) => {
       const id = String(body.id || "").slice(0, 40), name = String(body.name || "").trim().slice(0, 24);
@@ -71,6 +163,7 @@ function handle(request, response) {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
     screens.add(response);
     request.on("close", () => screens.delete(response));
+    tellSingers();
     return tellPhones();
   }
   if (url === "/qr.svg") {
@@ -79,8 +172,9 @@ function handle(request, response) {
       response.end(svg);
     }, () => answer(response, 500, {}));
   }
-  if (!pages[url]) return answer(response, 404, {});
-  if (!secure) {
+  if (!pages[url] || (url === "/songs" && !NIGHTINGALE)) return answer(response, 404, {});
+  // The songs need no microphone, and the Android app shows them over http.
+  if (!secure && url !== "/songs") {
     response.writeHead(302, { Location: `https://${host}/` });
     return response.end();
   }
@@ -88,10 +182,10 @@ function handle(request, response) {
   response.end(pages[url][1]);
 }
 
-const plain = http.createServer(handle);
+const open = http.createServer(handle);
 const secure = https.createServer({ cert: fs.readFileSync(path.join(DATA, "cert.pem")), key: fs.readFileSync(path.join(DATA, "key.pem")) }, handle);
 secure.on("tlsClientError", () => {});      // a phone that does not trust the certificate yet
-plain.keepAliveTimeout = secure.keepAliveTimeout = 60000;
+open.keepAliveTimeout = secure.keepAliveTimeout = 60000;
 
 net.createServer((socket) => {
   socket.on("error", () => {});
@@ -101,7 +195,7 @@ net.createServer((socket) => {
     socket.setTimeout(0);
     socket.pause();
     socket.unshift(first);
-    (first[0] === 22 ? secure : plain).emit("connection", socket);   // 22 starts every TLS connection
+    (first[0] === 22 ? secure : open).emit("connection", socket);   // 22 starts every TLS connection
     process.nextTick(() => socket.resume());
   });
 }).listen(PORT, () => console.log(`Phone microphones on port ${PORT}`));

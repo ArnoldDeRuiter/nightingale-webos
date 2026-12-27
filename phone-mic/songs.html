@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose a song</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 640px; padding: 20px 16px 96px; background: #141226; color: #fff; font: 18px/1.35 system-ui, sans-serif; }
+h1 { margin: 0 0 16px; font-size: 26px; }
+h2 { margin: 24px 0 8px; font-size: 18px; color: #a9a3c9; }
+input { width: 100%; margin-bottom: 12px; padding: 14px; border: 2px solid #5b4a86; border-radius: 12px; background: #2a2648; color: #fff; font: inherit; }
+.song { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; margin-bottom: 8px; padding: 10px 14px; border: 0; border-radius: 12px; background: #211d3a; color: #fff; font: inherit; text-align: left; }
+.song span { min-width: 0; overflow-wrap: anywhere; }
+.song small { display: block; color: #a9a3c9; }
+.song b { flex: none; padding: 8px 14px; border-radius: 10px; background: #ffd166; color: #141226; }
+.song b.ask { background: #5b4a86; color: #fff; }
+.song:disabled { opacity: .5; }
+#message { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 608px; margin: 0 auto; padding: 16px; border-radius: 12px; background: #fff; color: #141226; }
+#message:empty { display: none; }
+</style>
+</head>
+<body>
+<h1>Choose a song</h1>
+<input id="name" maxlength="24" placeholder="Your name" autocomplete="nickname">
+<input id="search" type="search" maxlength="200" placeholder="Title or artist" autocomplete="off">
+<div id="songs"></div>
+<div id="queue"></div>
+<div id="message" role="status"></div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var asked = 0, timer = null, hide = null;
+
+  // The Android app passes the name along.
+  $("name").value = new URLSearchParams(location.search).get("name") || localStorage.getItem("name") || "";
+  $("name").addEventListener("change", function () { localStorage.setItem("name", $("name").value.trim()); });
+
+  function say(text) {
+    $("message").textContent = text;
+    clearTimeout(hide);
+    hide = setTimeout(function () { $("message").textContent = ""; }, 5000);
+  }
+
+  function call(path, body) {
+    return fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (response) {
+      return response.json().then(function (result) {
+        if (!response.ok) throw new Error(result.error);
+        return result;
+      });
+    }, function () { throw new Error("No connection. Use the same Wi-Fi as the TV."); });
+  }
+
+  function row(kind, title, artist, label, ask) {
+    var element = document.createElement(kind), words = document.createElement("span"), small = document.createElement("small");
+    element.className = "song";
+    words.textContent = title;
+    small.textContent = artist;
+    words.appendChild(small);
+    element.appendChild(words);
+    if (label) {
+      var button = document.createElement("b");
+      button.textContent = label;
+      if (ask) button.className = "ask";
+      element.appendChild(button);
+    }
+    return element;
+  }
+
+  function add(song, element) {
+    var name = $("name").value.trim();
+    if (!name) { say("Type your name first."); return $("name").focus(); }
+    localStorage.setItem("name", name);
+    element.disabled = true;
+    call("api/queue", { name: name, hash: song.hash, title: song.title, artist: song.artist, file: song.file }).then(function (result) {
+      say(result.message);
+      showQueue();
+    }).catch(function (error) { say(error.message); }).then(function () { setTimeout(function () { element.disabled = false; }, 1500); });
+  }
+
+  function search() {
+    var mine = ++asked;
+    call("api/songs?q=" + encodeURIComponent($("search").value.trim())).then(function (result) {
+      if (mine !== asked) return;
+      $("songs").textContent = result.songs.length ? "" : "No songs found";
+      result.songs.forEach(function (song) {
+        var element = row("button", song.title, song.artist, song.hash ? "Sing" : "Request", !song.hash);
+        element.addEventListener("click", function () { add(song, element); });
+        $("songs").appendChild(element);
+      });
+      if (result.note) say(result.note);
+    }).catch(function (error) { if (mine === asked) say(error.message); });
+  }
+
+  function showQueue() {
+    call("api/queue").then(function (result) {
+      $("queue").textContent = "";
+      if (!result.queue.length) return;
+      $("queue").appendChild(document.createElement("h2")).textContent = "In the queue";
+      result.queue.forEach(function (entry, i) { $("queue").appendChild(row("div", i + 1 + ". " + entry.title, entry.artist + (entry.singer && " · " + entry.singer))); });
+    }).catch(function () {});
+  }
+
+  $("search").addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(search, 400); });
+  setInterval(function () { if (!document.hidden) showQueue(); }, 10000);
+  search();
+  showQueue();
+})();
+</script>
+</body>
+</html>

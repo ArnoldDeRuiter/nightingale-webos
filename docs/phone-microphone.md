@@ -30,6 +30,10 @@ or the [Android app](#the-android-app).
 
 Two phones can sing at the same time.
 
+To choose a song, press **Choose a song** on the same page or in the app: search, and press **Sing** next to a song. It
+is then in the queue under your name. **Request** is for songs that still have to be found and prepared. The button is
+only there when the host set it up, and not while you sing.
+
 ## The Android app
 
 For the phones in the house: no certificate warning, no browser, and it remembers your name.
@@ -63,6 +67,7 @@ TV of somebody you know, never for a page on the internet.
 
 | What you see | What to do |
 | --- | --- |
+| "Choosing songs is not set up" | The host has to update the helper and set `NIGHTINGALE_URL` |
 | The page does not open | Use the Wi-Fi of the house, not mobile data and not a guest network that is kept apart |
 | "Your browser did not allow the microphone" | Allow it in the browser's settings for this page, then press Sing again |
 | "Two phones are singing already" | Somebody else has to press Stop first |
@@ -77,8 +82,10 @@ TV of somebody you know, never for a page on the internet.
 2. Go up to the buttons above the songs: **More**, **Sing with your phone**. The code shows.
    In a song it is in the pause screen: OK, then **Sing with your phone**.
 3. Try one phone yourself, so you have seen the warning before your guests ask about it.
-4. Add songs with **Add to queue** and choose for whom. The TV then says who is next.
-5. **More**, **Top singers** shows the best scores of the evening. They also show between
+4. **More**, **Microphone delay**: hold your phone close to the speaker and press OK. The score then knows how late
+   the phone is. Other phones use the same value until they are measured too.
+5. Add songs with **Add to queue** and choose for whom. The TV then says who is next.
+6. **More**, **Top singers** shows the best scores of the evening. They also show between
    songs, once two people have one.
 
 A phone replaces the TV's own microphone. To use both, set **Singers** to 2.
@@ -101,6 +108,8 @@ services:
       - "192.168.1.10:64451:8443"          # your server's own address, not the internet
     environment:
       CERT_NAMES: IP:192.168.1.10
+      NIGHTINGALE_URL: http://192.168.1.10:64448   # optional: lets phones choose songs
+      REQUESTS_URL: http://192.168.1.10:64450      # optional: KaraokeDock, to request new songs
     volumes:
       - phone-mic:/data                    # the certificate
 volumes:
@@ -121,4 +130,4 @@ Use `http` here, although phones use `https`: the helper speaks both on one port
 - No more warnings on the phones: put a `cert.pem` and `key.pem` that phones trust in
   `/data`, and open the page by the name in that certificate.
 - This is new, and only tested in Chrome and Firefox on a computer so far, not with a real phone and TV.
-  If the dots come too late or too early, change `PHONE_LATENCY` in `js/singer.js`.
+  If the dots come too late or too early, use **Microphone delay** on the TV.

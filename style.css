@@ -70,8 +70,8 @@ footer b { margin-right: 10px; color: #fff; }
 /* Player */
 #player header { position: absolute; left: 90px; top: 56px; width: 1500px; }
 #player header, #player footer, #score { transition: opacity .8s; }
-#player.quiet header, #player.quiet footer, #player.quiet #score { opacity: 0; }
-#player.quiet #score.show { opacity: 1; }
+#player.quiet header, #player.quiet footer, #player.quiet #score, #player.after header, #player.after footer, #player.after #score { opacity: 0; }
+#player.quiet:not(.after) #score.show { opacity: 1; }
 #player h2 { font-size: 44px; }
 #player header p { font-size: 32px; color: #d8d4ec; }
 #score { position: absolute; right: 90px; top: 40px; font-size: 88px; line-height: 100px; font-weight: bold; color: #ffd166; }
@@ -96,9 +96,30 @@ footer b { margin-right: 10px; color: #fff; }
 #player footer { position: absolute; left: 90px; bottom: 48px; width: 1740px; font-size: 28px; color: #d8d4ec; }
 #controls { margin-bottom: 26px; }
 #controls > span { margin-right: 40px; }
+#player .part, #player.practice .song { display: none; }
+#player.practice .part { display: inline; }
 #bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
 #played { width: 100%; height: 8px; background: #ffd166; transform: scaleX(0); transform-origin: left; }
 #times { display: flex; justify-content: space-between; margin-top: 12px; }
+
+/* After a song: every line as a bar, then the next song. */
+#report { position: absolute; left: 90px; top: 60px; width: 1740px; }
+#report .singer { margin-bottom: 40px; }
+#report h3 { font-size: 44px; line-height: 60px; }
+#report .bars { display: flex; align-items: flex-end; height: 110px; margin: 12px 0 18px; }
+#report .bars i { flex: 1; min-width: 2px; margin-right: 4px; border-radius: 4px; background: currentColor; }
+#report .bars i.weak { opacity: .4; }
+#report .bars i.skipped { height: 4px; opacity: .2; }
+#report p { font-size: 32px; line-height: 46px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#report p b { display: inline-block; width: 250px; color: #d8d4ec; font-weight: normal; }
+#upnext { position: absolute; left: 410px; top: 530px; width: 1100px; height: 230px; display: flex; align-items: center; }
+#upnext img { width: 230px; height: 230px; margin-right: 40px; border-radius: 14px; object-fit: cover; }
+#upnext div { flex: 1; min-width: 0; }
+#upnext h3 { font-size: 60px; line-height: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#upnext p { min-height: 46px; font-size: 34px; line-height: 46px; color: #d8d4ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#upnext #upnext-head { color: #ffd166; }
+#check { position: absolute; left: 460px; top: 300px; width: 1000px; padding: 48px; border-radius: 28px; background: #211d3a; text-align: center; font-size: 36px; line-height: 52px; white-space: pre-line; transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform 4s; }
+#check h2 { font-size: 48px; line-height: 60px; margin-bottom: 28px; }
 
 #sheet { position: absolute; left: 0; bottom: 210px; width: 1920px; display: flex; flex-wrap: wrap; justify-content: center; transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform 4s; }
 #sheet .action { margin: 12px 12px 0; background: #2a2648; }

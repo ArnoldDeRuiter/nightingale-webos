@@ -12,6 +12,8 @@ Nightingale. Use at your own risk.
 - Two singers together, or [taking turns](#taking-turns), each in their own color
 - A song lower or higher, and the [key that suits your voice](#key)
 - Search the song list by title and artist, and sort it by title, artist, newest, not sung yet or high score
+- [Practise](#practising) one line or a verse again and again, slower if you like
+- After a song: how every line went, then who is next and in which key
 - Names in the queue, and the top singers of the evening between two songs
 - Covers for songs that have none in their file
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
@@ -37,7 +39,7 @@ On the first start the app asks for the address of your server, such as
 
 | Button | Songs | Player |
 | --- | --- | --- |
-| OK | Sing now, add to queue, one or two singers, key | Pause, with buttons for background, original singer, one or two singers, key, and next song |
+| OK | Sing now, add to queue, one or two singers, key | Pause, with buttons to practise, and for background, original singer, one or two singers, key, and next song |
 | Arrows | Choose. Up from the top row: search, sort, request a song, and more | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the search, or the app | Back to the songs |
 
@@ -68,13 +70,17 @@ on the phones.
 
 On the TV: **More**, **Sing with your phone**, and scan the code. There is also a small
 [Android app](https://github.com/ArnoldDeRuiter/nightingale-webos/releases/latest/download/nightingale-mic.apk). It needs a small helper
-on your server. [The guide](docs/phone-microphone.md) has the steps for you and your
+on your server, which can also let phones choose songs: search, and put one in the queue under your name. [The guide](docs/phone-microphone.md) has the steps for you and your
 guests, the setup, and what to do when it does not work.
 
 ## Names in the queue
 
 **Add to queue** asks for whom. The name shows with "Next", and the score is saved under
-it. The names are kept on the TV, so Nightingale's phone page does not show them.
+it. The names are kept on the TV, so Nightingale's phone page does not show them. A song chosen on a phone or
+requested by somebody gets that name by itself.
+
+Between two songs the app shows who is next. When it knows that singer's voice, it offers the [key](#key) that suits it.
+OK starts right away; otherwise the song starts after 15 seconds.
 
 When two or more people sang in the last ten hours, their best scores show between the
 songs. **More**, **Top singers** shows them any time.
@@ -107,6 +113,10 @@ there.
 
 KaraokeDock allows three open requests per name; everything asked for on the TV
 counts under the name "TV".
+
+Before a party: **Ask for a whole list**, on the phone page. Paste the link of a public Deezer playlist, or lines with
+"artist - title". The songs are made ready in the background, three at a time and after everybody's own requests, and
+are not put in the queue. At most 100 songs can wait.
 
 ### Setting up KaraokeDock
 
@@ -170,6 +180,15 @@ changes before you press OK. The app learns a voice from the notes you reach and
 name shows up there after about one song, once its score was saved, and the suggestion
 gets better with every song. What it learned stays on the TV, not on the server.
 
+## Practising
+
+In a song: OK, then **Practise this line**. The line you are at, or the one you just had, comes back until you stop. It
+does not count for the score.
+
+- Left and right: the line before or after.
+- OK: slower (the voices do not get lower), a whole verse instead of one line, and the original singer on or off.
+- Back: go on with the song from there.
+
 ## Microphone
 
 The app uses a microphone as soon as the TV has one; the player's bottom line says
@@ -188,6 +207,15 @@ nothing is saved.
 **Singers: 1** changes to 2 with OK, before a song or in the pause screen, and stays
 that way. Two singers need two microphones, or one stereo box with a microphone on
 the left and one on the right. The first is yellow, the second blue.
+
+After the song every line is a bar: high is good, a thin line was skipped or not yours. Your best line and the two that
+went worst are below it.
+
+### Microphone delay
+
+Every microphone and phone is a little late, and a soundbar can be too. The score needs to know how much. **More**,
+**Microphone delay**: hold the microphone or phone close to the speaker and press OK. The app plays a short tune, hears
+how late it comes back and keeps that. Do it once for every phone, and again when you change speakers.
 
 ### Taking turns
 

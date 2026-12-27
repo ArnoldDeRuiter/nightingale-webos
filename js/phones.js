@@ -2,6 +2,7 @@
 var Phones = (function () {
   var STALE_MS = 400;
   var address = null, names = [], heard = [], changed = function () {};
+  var singers = {};          // who queued what from a phone: { "queue entry|song": name }
 
   function use(url) {
     address = url;
@@ -12,6 +13,7 @@ var Phones = (function () {
       var data = JSON.parse(event.data);
       heard[data.place] = { note: data.note, at: Date.now() };
     });
+    events.addEventListener("singers", function (event) { singers = JSON.parse(event.data); changed(); });
     events.onerror = function () { names = []; changed(); };   // it connects again by itself
   }
 
@@ -22,6 +24,7 @@ var Phones = (function () {
     name: function (place) { return names[place] || null; },
     names: function () { return names.filter(Boolean); },
     note: function (place) { var last = heard[place]; return last && Date.now() - last.at < STALE_MS ? last.note : 0; },
-    onChange: function (callback) { changed = callback; }
+    singerOf: function (key) { return singers[key] || ""; },
+    onChange: function (callback) { var before = changed; changed = function () { before(); callback(); }; }
   };
 })();

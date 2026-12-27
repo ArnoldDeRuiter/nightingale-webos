@@ -33,7 +33,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
     private SharedPreferences settings;
     private EditText server, name;
     private SingButton button;
-    private TextView text, scan;
+    private TextView text, scan, songs;
     private Microphone microphone;
 
     @Override protected void onCreate(Bundle state) {
@@ -52,6 +52,11 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         scan.setPadding(dp(12), dp(14), dp(12), dp(14));
         scan.setBackground(box(0xFFFFD166, 0xFFFFD166));
         scan.setOnClickListener(view -> scan());
+        songs = label("Choose a song", 18, 0xFFFFD166);
+        songs.setTypeface(Typeface.DEFAULT_BOLD);
+        songs.setPadding(dp(12), dp(14), dp(12), dp(14));
+        songs.setBackground(box(0xFF2A2648, 0xFF5B4A86));
+        songs.setOnClickListener(view -> chooseSong());
         server.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence old, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence now, int start, int before, int count) {}
@@ -67,6 +72,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         round.topMargin = dp(12);
         page.addView(button, round);
         page.addView(text, size());
+        page.addView(songs, size());
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setFitsSystemWindows(true);
@@ -81,6 +87,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
     private void offerScan() {
         boolean camera = getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
         scan.setVisibility(camera && server.length() == 0 ? View.VISIBLE : View.GONE);
+        songs.setVisibility(server.length() == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void scan() {
@@ -97,6 +104,12 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         server.setText(address);
         settings.edit().putString("server", address).apply();
         text.setText(name.length() == 0 ? "Found the TV. Type your name and press Sing." : "Found the TV. Press Sing.");
+    }
+
+    private void chooseSong() {
+        String where = address(server.getText().toString());
+        if (where == null) { text.setText("Scan the code on the TV, or type the address below it."); return; }
+        startActivity(new Intent(this, SongsActivity.class).putExtra(SongsActivity.SERVER, where).putExtra(SongsActivity.NAME, name.getText().toString().trim()));
     }
 
     private void start() {
@@ -118,6 +131,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         name.setEnabled(false);
         server.setEnabled(false);
+        songs.setVisibility(View.GONE);      // another screen would stop the microphone
         button.show("Stop", 0xFF5B4A86, 0xFFFFFFFF);
         text.setText("Connecting…");
     }
@@ -129,6 +143,7 @@ public final class MainActivity extends Activity implements Microphone.Listener 
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         name.setEnabled(true);
         server.setEnabled(true);
+        offerScan();
         button.setLevel(0);
         button.show("Sing", 0xFF2A2648, 0xFFFFFFFF);
         text.setText(reason);

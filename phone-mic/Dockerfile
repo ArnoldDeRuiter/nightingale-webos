@@ -4,7 +4,7 @@ RUN apk add --no-cache openssl && mkdir /data && chown node /data
 WORKDIR /app
 COPY phone-mic/package.json phone-mic/package-lock.json ./
 RUN npm ci --omit=dev
-COPY phone-mic/server.js phone-mic/start.sh phone-mic/index.html js/pitch.js ./
+COPY phone-mic/server.js phone-mic/start.sh phone-mic/index.html phone-mic/songs.html js/pitch.js ./
 USER node
 VOLUME /data
 EXPOSE 8443

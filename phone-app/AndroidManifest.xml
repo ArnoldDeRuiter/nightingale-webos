@@ -22,6 +22,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SongsActivity" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ScanActivity" android:configChanges="keyboardHidden|uiMode" android:screenOrientation="nosensor" />
     </application>
 </manifest>

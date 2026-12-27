@@ -11,6 +11,8 @@ h1 { margin: 0; font-size: 28px; }
 p { margin: 0; min-height: 56px; max-width: 420px; color: #d8d4ec; }
 input { width: 100%; max-width: 360px; padding: 16px; border: 2px solid #5b4a86; border-radius: 12px; background: #2a2648; color: #fff; font: inherit; text-align: center; }
 button { width: 220px; height: 220px; margin: 28px 0; border: 0; border-radius: 50%; background: #2a2648; color: #fff; font: bold 28px system-ui, sans-serif; box-shadow: 0 0 0 var(--ring, 0px) var(--color, #5b4a86); transition: box-shadow .08s; }
+a { padding: 14px 28px; border-radius: 12px; background: #2a2648; color: #ffd166; font-weight: bold; text-decoration: none; }
+a[data-on=""], .on a { display: none; }
 .on button { background: var(--color); color: #141226; }
 </style>
 </head>
@@ -19,6 +21,7 @@ button { width: 220px; height: 220px; margin: 28px 0; border: 0; border-radius: 
 <input id="name" maxlength="24" placeholder="Your name" autocomplete="nickname">
 <button id="sing">Sing</button>
 <p id="text">Hold the phone close to your mouth, like a microphone.</p>
+<a id="songs" href="songs" data-on="{{songs}}">Choose a song</a>
 <script src="pitch.js"></script>
 <script>
 (function () {

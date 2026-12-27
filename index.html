@@ -50,6 +50,8 @@
   <div id="score"></div>
   <canvas id="lane" width="1740" height="250"></canvas>
   <p id="status"></p>
+  <div id="report" hidden></div>
+  <div id="upnext" hidden><img id="upnext-cover" alt=""><div><p id="upnext-head"></p><h3 id="upnext-title"></h3><p id="upnext-key"></p></div></div>
   <div id="lyrics">
     <div id="countdown"></div>
     <div id="line"></div>
@@ -59,9 +61,12 @@
     <div id="controls">
       <span><b>▲</b> Background</span>
       <span><b>▼</b> Original singer: <span id="guide"></span></span>
-      <span><b>◀ ▶</b> 10 seconds</span>
-      <span><b>OK</b> Pause and options</span>
-      <span><b>Back</b> Songs</span>
+      <span class="song"><b>◀ ▶</b> 10 seconds</span>
+      <span class="part"><b>◀ ▶</b> Other line</span>
+      <span class="song"><b>OK</b> Pause and options</span>
+      <span class="part"><b>OK</b> Speed and more</span>
+      <span class="song"><b>Back</b> Songs</span>
+      <span class="part"><b>Back</b> Stop practising</span>
       <span>Microphone: <span id="microphone"></span></span>
     </div>
     <div id="bar"><div id="played"></div></div>
@@ -77,6 +82,7 @@
   <img id="qr" alt="">
   <p id="remote-text"></p>
 </div>
+<div id="check" hidden><h2>Microphone delay</h2><p id="check-text"></p></div>
 <div id="toast"></div>
 
 <script src="js/api.js"></script>
@@ -86,6 +92,8 @@
 <script src="js/covers.js"></script>
 <script src="js/range.js"></script>
 <script src="js/turns.js"></script>
+<script src="js/stretch.js"></script>
+<script src="js/delay.js"></script>
 <script src="js/singer.js"></script>
 <script src="js/player.js"></script>
 <script src="js/screensaver.js"></script>

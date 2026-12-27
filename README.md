@@ -38,8 +38,8 @@ adds to the queue, blue shows the phone remote and yellow changes the server.
 ## Microphone
 
 The app uses a microphone as soon as the TV has one; the player's bottom line says
-which. The microphone in LG's remote is not available to apps. A USB microphone
-has not been tried on a TV yet.
+which. Neither a USB microphone nor the one in LG's remote has been tried on a TV
+yet.
 
 The score is the share of the singing time in which you hit the original note. One
 semitone off still counts, two count half, and the octave does not matter.

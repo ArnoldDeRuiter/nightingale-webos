@@ -61,8 +61,8 @@ install: build the ipk and use `appInstallService/dev/install` (see
 - The phone remote is Nightingale's own page. It works because `player.js`
   publishes the same status, progress and options as Nightingale's player.
 - An installed app is a secure context on webOS, so `getUserMedia` works without
-  https. With only the remote's microphone it answers `NotFoundError`; a USB
-  microphone is untested. `LATENCY` in `singer.js` is a guess until then.
+  https. It answered `NotFoundError` on 2026-12-27, but the remote was not
+  connected over Bluetooth then, so its microphone is untested, like a USB one. `LATENCY` in `singer.js` is a guess until then.
 
 ## Rules
 

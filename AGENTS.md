@@ -30,10 +30,14 @@ top of the API of a self-hosted Nightingale server. No framework, no build step.
   `-camera-back imagefile:<picture 1280x720>`; only the left part shows, with its middle at about x = 363.
   `phone-mic/songs.html` is the songs page for browsers and, in a WebView over http, for the Android app.
   Always test the apk that `build.sh` makes: R8 can remove code that is only used on the phone.
-- `js/backdrop.js`: backgrounds
+- `js/remote.js` and `helper/remote-mic.js`: the TV's own remote as microphone. The app starts the helper as root through
+  Homebrew Channel, on 127.0.0.1 with a random port and token; it ends itself when the app closes or stops asking.
+  LG's service `com.webos.service.voiceinput.hidraw` lists the remote only while it is awake, gives 16 kHz sound on a
+  socket, and stops after 10 seconds unless `restartTimer` is called (tried on webOS 26 with an MR25GA, 2026-12-27).
+  `luna-send` prints nothing into a Python pipe, but does into one from Node
 - `js/app.js`: server address, song grid, queue, keys
 
-Root is only used to read the optional `/var/lib/webosbrew/nightingale.json`,
+Root is only used for the remote's microphone, and to read the optional `/var/lib/webosbrew/nightingale.json`,
 which wins over `localStorage`; `../lgtv` (`ansible/site.yml`, section 7) writes it.
 
 Nightingale is GPL-3.0 and this repo is MIT: do not copy code from it. Its logo in
@@ -92,6 +96,8 @@ install: build the ipk and use `appInstallService/dev/install` (see
   http (it refuses our own certificate), phones need https for the microphone. Notes go
   by POST and server-sent events, not WebSocket, so that a phone only has to accept the
   certificate for the page. `PHONE_LATENCY` in `singer.js` is a guess, used until **Microphone delay** measured one.
+- KaraokeDock lets Nightingale prepare a requested song twice, the second time for the lyrics' timing. `hold` in
+  `js/app.js` keeps the song unready in between.
 - Names in the queue: the TV's own (`names`), then those from phone-mic (event `singers`), then whoever requested the
   song at KaraokeDock (`wishers`). phone-mic forgets its names when it restarts.
 - Tests against a real server: block writing at `window.fetch`, not in `Api`. `Api.setKey` calls the server from inside

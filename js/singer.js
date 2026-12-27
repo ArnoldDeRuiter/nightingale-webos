@@ -4,7 +4,8 @@ var Singer = (function () {
   var BEFORE = 1.6, AFTER = 4.4;         // seconds on the lane before and after now
   var LATENCY = 0.1;                     // a microphone hears you a little later
   var PHONE_LATENCY = 0.15;              // and a phone still has to send it. Both only until js/delay.js measured them.
-  var delays = {};                       // "tv", "phone:Anna", and "phone": the last phone that was measured
+  var REMOTE_LATENCY = 0.25;             // the TV's remote control, over Bluetooth
+  var delays = {};                       // "tv", "remote", "phone:Anna", and "phone": the last phone that was measured
   try { delays = JSON.parse(localStorage.getItem("delays")) || {}; } catch (e) {}
   var WIDTH = 1740, HEIGHT = 250, MARGIN = 26;
   var notes = [], middle = 60, span = 14, first = 0;
@@ -61,18 +62,22 @@ var Singer = (function () {
 
   function showMicrophone(text) {
     if (text !== undefined) microphone = text;
-    $("microphone").textContent = Phones.names().join(", ") || microphone.slice(0, 24);
+    $("microphone").textContent = Phones.names().concat(Remote.enabled() ? [remoteText()] : []).join(", ") || microphone.slice(0, 24);
   }
 
-  // Who sings in place 0 and 1: a phone goes first, then the TV's own microphones. A phone replaces the only one.
+  function remoteText() { return { failed: "remote does not work", asleep: "remote asleep" }[Remote.state()] || "remote"; }
+
+  // Who sings in place 0 and 1: a phone goes first, then the remote control, then the TV's own microphones. A phone replaces the only one.
   function voices() {
-    var own = inputs.slice(), phones = Phones.names().length;
+    var phones = Phones.names().length, own = inputs.map(function (input) {
+      return { latency: delays.tv || LATENCY, key: "tv", label: "Microphone", note: function () { return listen(input); } };
+    });
+    if (Remote.enabled() && Remote.state() !== "failed") own.unshift({ latency: delays.remote || REMOTE_LATENCY, key: "remote", label: "Remote", note: Remote.note });
     return [0, 1].map(function (place) {
       var name = Phones.name(place), key = "phone:" + name;
-      if (name) return { latency: delays[key] || delays.phone || PHONE_LATENCY, key: key, name: name, note: function () { return Phones.note(place); } };
+      if (name) return { latency: delays[key] || delays.phone || PHONE_LATENCY, key: key, name: name, label: name, note: function () { return Phones.note(place); } };
       if (phones && (wanted === 1 || phones === 2)) return null;
-      var input = own.shift();
-      return input ? { latency: delays.tv || LATENCY, key: "tv", note: function () { return listen(input); } } : null;
+      return own.shift() || null;
     });
   }
 
@@ -277,17 +282,18 @@ var Singer = (function () {
   }
 
   Phones.onChange(function () { showMicrophone(); });
+  Remote.onChange(function () { showMicrophone(); });
   reset();
 
   return {
     reset: reset, setNotes: setNotes, setTurns: setTurns, transpose: transpose, hasNotes: function () { return notes.length > 0; }, draw: draw,
     // Off while practising: only the song itself counts.
     count: function (on) { counting = on; },
-    // For the delay test: [{ key, name, note }], of the microphones that are there now.
+    // For the delay test: [{ key, label, note }], of the microphones that are there now.
     microphones: function () { return voices().filter(Boolean); },
     setDelay: function (key, seconds) {
       delays[key] = seconds;
-      if (key !== "tv") delays.phone = seconds;
+      if (key.indexOf("phone:") === 0) delays.phone = seconds;
       localStorage.setItem("delays", JSON.stringify(delays));
     },
     open: openMicrophone, close: closeMicrophone,

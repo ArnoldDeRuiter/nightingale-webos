@@ -145,6 +145,8 @@
   // ---- Songs
 
   function setSongs(list) {
+    list.forEach(function (song) { song.prepared = song.is_analyzed; });
+    hold(list);
     songs = list;
     remember();
     sortSongs();
@@ -262,8 +264,38 @@
     return list.length;
   }
 
+  // A requested song is prepared twice: KaraokeDock lets Nightingale time the lyrics again after the first round.
+  // Until KaraokeDock is done the song is not ready, whatever Nightingale says in between.
+  var unfinished = [];     // the requests that are being prepared
+
+  function hold(list) {
+    var name = function (item) { return plain(item.title + "|" + item.artist); };
+    var loose = function (item) { return plain(item.title).replace(/\s*[(\[].*| - .*/, "") + "|" + plain(item.artist); };
+    list.forEach(function (song) { song.held = false; });
+    unfinished.forEach(function (wish) {
+      var same = list.filter(function (song) { return name(song) === name(wish); });
+      if (!same.length) same = list.filter(function (song) { return loose(song) === loose(wish); });
+      same.forEach(function (song) { song.held = true; });
+    });
+    list.forEach(function (song) { song.is_analyzed = song.prepared && !song.held; });
+  }
+
+  function loadUnfinished() {
+    if (!Api.canRequest()) return;
+    var use = function (wishes) {
+      unfinished = wishes;
+      hold(songs);
+      sortSongs();
+      if (screen === "library") render();
+    };
+    Api.ask("").then(function (state) {
+      use(state.wishes.filter(function (wish) { return wish.status === "preparing"; }));
+    }).catch(function () { use([]); });
+  }
+
   function refresh() {
     if (screen !== "library") return;
+    loadUnfinished();
     Promise.all([Api.songs(), Api.command("load_analysis_queue"), Api.command("load_profiles")]).then(function (results) {
       preparing = results[1].entries;
       profiles = results[2];
@@ -364,7 +396,7 @@
   // "Queued", { Analyzing: 40 } or { Failed: "why" }; nothing for a song nobody asked to prepare.
   function progress(song) {
     var state = preparing[song.file_hash];
-    if (!state) return "Not ready yet";
+    if (!state) return song.held ? "Almost ready" : "Not ready yet";
     if (state === "Queued") return "Waiting to be prepared";
     return "Failed" in state ? "Preparing failed" : "Preparing " + state.Analyzing + "%";
   }
@@ -829,21 +861,44 @@
       mine.state = heard ? "done" : "ready";
       $("check-text").textContent = delays.map(function (delay, i) {
         if (delay !== null) Singer.setDelay(microphones[i].key, delay);
-        return (microphones[i].name || "Microphone") + ": " + (delay === null ? "did not hear the tune" : delay.toFixed(2) + " seconds, saved");
+        return microphones[i].label + ": " + (delay === null ? "did not hear the tune" : delay.toFixed(2) + " seconds, saved");
       }).join("\n") + (heard ? "\nThe score takes this into account from now on." : "\nTurn the sound up, hold it closer and press OK.");
     });
   }
 
   $("check").addEventListener("click", runCheck);
 
+  // ---- The TV's own remote as microphone
+
+  function remoteItems() {
+    return Remote.possible() ? [{ label: function () { return "Sing with the remote: " + (Remote.enabled() ? "on" : "off"); }, stay: true, run: toggleRemoteMic }] : [];
+  }
+
+  function toggleRemoteMic() {
+    Remote.toggle();
+    listenToRemote();
+    if (Remote.enabled()) toast("Hold the remote like a microphone. It listens only while a song plays.");
+  }
+
+  function listenToRemote() { Remote.want(!document.hidden && (!!checking || Player.playing())); }
+
+  var asleep = null;
+  Remote.onChange(function (state) {
+    clearTimeout(asleep);
+    if (state === "asleep") asleep = setTimeout(toast, 1500, "Move the remote to wake its microphone");
+    if (state === "failed") toast("The remote's microphone did not start. This needs Homebrew Channel with root.");
+  });
+  setInterval(listenToRemote, 250);
+
   function showMore() {
     openSheet([
       { label: text("Phone remote"), run: toggleRemote },
       { label: text("Sing with your phone"), run: showPhoneMic },
-      { label: text("Microphone delay"), run: showCheck },
+      { label: text("Microphone delay"), run: showCheck }
+    ].concat(remoteItems(), [
       { label: text("Top singers"), run: function () { if (!showParty()) toast("Nobody has a score this evening yet"); } },
       { label: text("Server"), run: showSetup }
-    ]);
+    ]));
   }
 
   function toggleRemote() {
@@ -998,7 +1053,7 @@
     if (item.queue) return select();
     if (!item.song.is_analyzed) {
       var state = preparing[item.song.file_hash];
-      if (state && !state.Failed) return toast(progress(item.song));
+      if (item.song.held || state && !state.Failed) return toast(progress(item.song));
       return openSheet([{ label: text("Prepare this song"), run: prepare }]);
     }
     openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); })]);
@@ -1030,6 +1085,7 @@
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
     if (Phones.address()) items.push({ label: text("Sing with your phone"), stay: true, run: showPhoneMic });
+    items = items.concat(remoteItems());
     openSheet(items);
   }
 
@@ -1131,11 +1187,11 @@
   });
 
   // webOS freezes an app that is not on the screen.
-  document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) Player.pause(); else refresh(); listenToRemote(); });
   Phones.onChange(function () { showTitle(); if (!$("upnext").hidden) showNext(); });
   Covers.onFound(function () { if (screen === "library") render(); });
   setInterval(refresh, 30000);
-  setInterval(function () { if (Object.keys(preparing).length) refresh(); }, 5000);
+  setInterval(function () { if (Object.keys(preparing).length || unfinished.length) refresh(); }, 5000);
   setInterval(shift, SHIFT_MS);
   document.addEventListener("mousemove", awake);
   awake();

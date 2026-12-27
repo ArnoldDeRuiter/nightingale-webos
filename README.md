@@ -192,8 +192,7 @@ does not count for the score.
 ## Microphone
 
 The app uses a microphone as soon as the TV has one; the player's bottom line says
-which. Neither a USB microphone nor the one in LG's remote has been tried on a TV
-yet.
+which. A USB microphone has not been tried on a TV yet.
 
 The score is the share of the singing time in which you hit the original note. One
 semitone off still counts, two count half, and the octave does not matter. While you
@@ -210,6 +209,15 @@ the left and one on the right. The first is yellow, the second blue.
 
 After the song every line is a bar: high is good, a thin line was skipped or not yours. Your best line and the two that
 went worst are below it.
+
+### Sing with the remote
+
+LG's Magic Remote has a microphone too. **More**, **Sing with the remote** turns it on: hold the remote close to your
+mouth. No button to hold. It needs Homebrew Channel with root, and was only tried with an MR25GA remote so far.
+
+It listens only while a song plays or the delay is measured, not in a pause. The sound stays on the TV and is not kept.
+If the app says so, move the remote to wake it. Listening uses more of its battery. A phone goes before the remote; with
+two singers, one can use the remote and the other a phone.
 
 ### Microphone delay
 

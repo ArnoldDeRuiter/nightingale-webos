@@ -1,8 +1,10 @@
 # Sing with your phone
 
-Your phone becomes the microphone for the score. Nothing to install: it is a web page.
+Your phone becomes the microphone for the score. Use the web page, which needs nothing installed,
+or the [Android app](#the-android-app).
 
 - [For guests](#for-guests)
+- [The Android app](#the-android-app)
 - [Good to know](#good-to-know)
 - [If it does not work](#if-it-does-not-work)
 - [For the host: before the party](#for-the-host-before-the-party)
@@ -19,7 +21,7 @@ Your phone becomes the microphone for the score. Nothing to install: it is a web
    - **Android (Firefox):** Advanced, then accept the risk and continue.
 
    Use Chrome, Firefox or Safari. IronFox is not supported: its privacy settings make it too
-   slow to follow your voice.
+   slow to follow your voice. Use the app there.
 4. Type your name. Your scores are saved under it, so use the same name all evening.
 5. Press **Sing** and allow the microphone.
 6. The button turns yellow or blue: that is your colour on the TV. Hold the phone close to
@@ -27,6 +29,18 @@ Your phone becomes the microphone for the score. Nothing to install: it is a web
 7. Done? Press **Stop**, so somebody else can sing.
 
 Two phones can sing at the same time.
+
+## The Android app
+
+For the phones in the house: no certificate warning, no browser, and it remembers your name.
+Android 8 or newer.
+
+1. Install `nightingale-mic.apk`. Android asks once if you allow apps from this source.
+2. Type your name and the address that the TV shows under **Sing with your phone**, like
+   `192.168.1.10`. Without a port it uses 64451.
+3. Press **Sing** and allow the microphone.
+
+It stops when you leave the app. There is no version for iPhone: use the web page.
 
 ## Good to know
 

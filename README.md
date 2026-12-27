@@ -65,7 +65,8 @@ the TV, and no sound leaves the phone.
 Two phones can sing at once, in yellow and blue. Scores are saved under the names typed
 on the phones.
 
-On the TV: **More**, **Sing with your phone**, and scan the code. It needs a small helper
+On the TV: **More**, **Sing with your phone**, and scan the code. There is also a small
+Android app: build it with `phone-app/build.sh`. It needs a small helper
 on your server. [The guide](docs/phone-microphone.md) has the steps for you and your
 guests, the setup, and what to do when it does not work.
 

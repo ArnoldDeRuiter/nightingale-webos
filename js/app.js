@@ -361,19 +361,21 @@
   // ---- Requests
 
   var STATUS = { new: "Waiting", searching: "Looking for it", downloading: "Downloading", preparing: "Making the karaoke version", ready: "Ready to sing", failed: "Failed" };
-  var rows = [], row = -1, found = false, asking = 0;   // row -1 is the search field
+  var FIELD = -2, TITLES = -1;            // what comes above the rows
+  var rows = [], row = FIELD, found = false, asking = 0, titlesFirst = false;
 
   function showRequests() {
     show("request");
     $("wanted").value = "";
-    $("wanted").focus();
+    setRow(FIELD);
     loadWishes("");
   }
 
   function setRow(index) {
     row = index;
     Array.prototype.forEach.call($("rows").children, function (element, i) { element.classList.toggle("focus", i === index); });
-    if (index < 0) $("wanted").focus(); else $("wanted").blur();
+    $("titles").classList.toggle("focus", index === TITLES);
+    if (index === FIELD) $("wanted").focus(); else $("wanted").blur();
   }
 
   // Seven rows fit under the search field.
@@ -395,7 +397,7 @@
       element.addEventListener("click", function () { setRow(index); runRow(); });
       $("rows").appendChild(element);
     });
-    if (stay >= 0) setRow(stay); else row = -1;
+    if (stay >= 0) setRow(stay); else if (row >= 0) row = FIELD;
   }
 
   // Leaves the text alone when message is not given.
@@ -410,15 +412,21 @@
     }).catch(function () { if (mine === asking) $("request-text").textContent = "No answer from the request server"; });
   }
 
-  function searchSongs() {
+  function toggleTitles() {
+    titlesFirst = !titlesFirst;
+    $("titles").classList.toggle("on", titlesFirst);
+    if (found) searchSongs(true);
+  }
+
+  function searchSongs(stay) {
     var text = $("wanted").value.trim(), mine = ++asking;
     if (!text) return loadWishes("");
     $("request-text").textContent = "Searching…";
-    Api.ask("/search?q=" + encodeURIComponent(text)).then(function (list) {
+    Api.ask("/search?q=" + encodeURIComponent(text) + (titlesFirst ? "&titles=1" : "")).then(function (list) {
       if (mine !== asking || screen !== "request") return;
       setRows(list, true);
       $("request-text").textContent = list.length ? "OK on a song requests it" : "No songs found";
-      if (list.length) setRow(0);
+      if (list.length && !stay) setRow(0);
     }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; });
   }
 
@@ -437,14 +445,16 @@
   function requestKeys(code, event) {
     if (code === KEY.OK) {
       if (event.repeat) return event.preventDefault();
-      if (row < 0) return;               // the search field sends its form
+      if (row === FIELD) return;         // the search field sends its form
       event.preventDefault();
-      runRow();
+      if (row === TITLES) toggleTitles(); else runRow();
     }
     if (code === KEY.DOWN && row < rows.length - 1) { event.preventDefault(); setRow(row + 1); }
-    if (code === KEY.UP && row >= 0) { event.preventDefault(); setRow(row - 1); }
+    if (code === KEY.UP && row > FIELD) { event.preventDefault(); setRow(row - 1); }
   }
 
+  $("titles").addEventListener("click", function () { setRow(TITLES); toggleTitles(); });
+  $("wanted").addEventListener("focus", function () { if (row !== FIELD) setRow(FIELD); });
   $("search").addEventListener("submit", function (event) { event.preventDefault(); searchSongs(); });
   setInterval(function () { if (screen === "request" && !found) loadWishes(); }, 10000);
 

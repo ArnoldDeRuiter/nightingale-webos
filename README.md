@@ -11,8 +11,8 @@ Nightingale. Use at your own risk.
 - Keeps the TV's screen saver away while a song plays, not while it is paused
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or on, as loud as you like from your phone
-- Prepare songs that are not ready yet, and request new ones (needs KaraokeDock)
-- A queue, and Nightingale's phone remote to fill it and control the TV
+- Prepare songs that are not ready yet, and request new ones (needs [KaraokeDock](#requesting-songs))
+- A queue, and Nightingale's [phone remote](#phone-remote) to fill it and control the TV
 
 Tested on webOS TV 10.3 (webOS 26), with Nightingale 1.5.0.
 
@@ -34,8 +34,94 @@ On the first start the app asks for the address of your server, such as
 | Arrows | Choose. Up from the top row: phone remote and server | Left and right: 10 seconds. Up: next background. Down: original singer on or off |
 | Back | Close the app | Back to the songs |
 
-On a remote with colour buttons: red turns the original singer on or off, green
+The Magic Remote's pointer works too. On a remote with colour buttons: red turns the original singer on or off, green
 adds to the queue, blue shows the phone remote and yellow changes the server.
+
+## Phone remote
+
+Nightingale has its own page for phones: search songs, fill the queue, pause, skip
+and change the background. This app shows what is playing there and follows its
+buttons.
+
+- On the TV: **Phone remote** in the top row shows a QR code to scan.
+- By hand: `http://192.168.1.10:64448/q`, your Nightingale address with `/q`. On a
+  self-hosted server that works without the code from the QR, so you can bookmark
+  it. It also means that anyone on your network can use it.
+
+There is nothing to install on the phone.
+
+## Requesting songs
+
+**Request a song** finds songs that are not in Nightingale yet. This is done by
+[KaraokeDock](https://github.com/haggardj2/KaraokeDock) together with
+[Lidarr](https://lidarr.audio), and it is optional: without it the button is not
+there.
+
+| Where | Address |
+| --- | --- |
+| On the TV | **Request a song** in the top row |
+| On a phone or computer | `http://192.168.1.10:64450/request`, under "Song not in the list? Ask for it" |
+
+1. Search for an artist, a title or both. Songs by the artist you typed come first;
+   with **Search titles first**, songs with those words in the title do.
+2. Songs marked **In your music** are in your music folder already. They are copied,
+   not downloaded, and your own file stays as it is. For the others, Lidarr looks for
+   a download.
+3. Nightingale prepares the song. The same page shows how far it is.
+4. The song appears in the song list and at the end of the queue.
+
+KaraokeDock allows three open requests per name; everything asked for on the TV
+counts under the name "TV".
+
+### Setting up KaraokeDock
+
+Song requests are not in KaraokeDock itself yet
+([pull request](https://github.com/haggardj2/KaraokeDock/pull/16)). Until then, build
+the `lidarr-requests` branch of [this fork](https://github.com/ArnoldDeRuiter/KaraokeDock/tree/lidarr-requests).
+Only that branch searches your own music folder. In `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    build:
+      context: https://github.com/ArnoldDeRuiter/KaraokeDock.git#lidarr-requests
+      dockerfile: dev/Dockerfile
+    ports:
+      - "192.168.1.10:64450:5173"          # your server's own address, not the internet
+    environment:
+      DATABASE_URL: postgres://karaokedock:choose-a-password@db:5432/karaokedock
+      MEDIA_ROOT: /media
+      ORIGIN: http://192.168.1.10:64450
+      WEB_APP_URL: http://192.168.1.10:64450
+      LIDARR_URL: http://192.168.1.10:8686
+      LIDARR_API_KEY: your-lidarr-key      # Lidarr: Settings, General
+      NIGHTINGALE_URL: http://192.168.1.10:64448
+      NIGHTINGALE_SONGS_DIR: /songs
+      MUSIC_DIR: /music                    # optional: offer songs you already have
+    volumes:
+      - /path/to/nightingale/songs:/songs  # the folder Nightingale reads
+      - /path/to/music:/music:ro           # the same path inside as Lidarr uses
+      - karaoke:/media/karaoke
+    depends_on: [db]
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: karaokedock
+      POSTGRES_USER: karaokedock
+      POSTGRES_PASSWORD: choose-a-password
+    volumes:
+      - db:/var/lib/postgresql
+volumes:
+  karaoke:
+  db:
+```
+
+Your own songs are found by folder and file name, as Lidarr makes them:
+`Artist/Album (Year)/01 - Title.flac`.
+
+Then tell the app where KaraokeDock is, with `requests` in the
+[address file](#setting-the-address-from-a-file-optional). There is no field for it
+on the TV.
 
 ## Microphone
 
@@ -55,9 +141,8 @@ put it in `/var/lib/webosbrew/nightingale.json` on the TV:
 {"server": "http://192.168.1.10:64448", "requests": "http://192.168.1.10:64450"}
 ```
 
-`requests` is optional: the address of [KaraokeDock](https://github.com/haggardj2/KaraokeDock)
-with [song requests through Lidarr](https://github.com/haggardj2/KaraokeDock/pull/16).
-With it, the app shows **Request a song**.
+`requests` is optional: the address of KaraokeDock, for
+[requesting songs](#requesting-songs).
 
 The app reads this file on every start, through Homebrew Channel, which needs
 root. The file wins over the remembered address, so an address typed on the TV

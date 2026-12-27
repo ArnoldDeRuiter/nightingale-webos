@@ -5,11 +5,17 @@ access, CDP, and standing rules. This file covers what's specific to this repo.
 
 ## What this is
 
-`type: web` Homebrew app (`nl.arnolderuiter.nightingale`): one page that asks
-for the address of a self-hosted Nightingale server, remembers it in
-`localStorage` and opens it. No background scripts. Root is only used to read
-the optional `/var/lib/webosbrew/nightingale.json`, which wins over
-`localStorage`; `../lgtv` (`ansible/site.yml`, section 7) writes that file.
+`type: web` Homebrew app (`nl.arnolderuiter.nightingale`): our own TV screens on
+top of the API of a self-hosted Nightingale server. No framework, no build step.
+
+- `js/api.js`: commands (`/api/cmd/<name>`), files (`/api/asset`), events (`/ws`)
+- `js/player.js`: sound, lyrics, and what the phone remote shows
+- `js/app.js`: server address, song grid, queue, keys
+
+Root is only used to read the optional `/var/lib/webosbrew/nightingale.json`,
+which wins over `localStorage`; `../lgtv` (`ansible/site.yml`, section 7) writes it.
+
+Nightingale is GPL-3.0 and this repo is MIT: do not copy code from it.
 
 This repo is public: keep our own server address out of it.
 
@@ -23,18 +29,29 @@ Hand-rolled `.ipk`, version from `appinfo.json`. **Don't hand-bump the
 version**: CI derives it from the release tag. Publishing a GitHub release
 builds the ipk and `repo.json`.
 
+## Testing
+
+In Chrome, start with `--disable-web-security` and its own `--user-data-dir`; the
+TV needs neither. On the TV:
+
+```sh
+scp index.html style.css appinfo.json tvtje:/media/developer/apps/usr/palm/applications/nl.arnolderuiter.nightingale/
+scp js/*.js tvtje:/media/developer/apps/usr/palm/applications/nl.arnolderuiter.nightingale/js/
+```
+
+Then close and reopen the app. CDP: `ssh -L 19998:localhost:9998 tvtje`.
+
 ## Choices
 
-- `location.replace`, not `location.href`: otherwise Back returns to this page,
-  which opens the server again.
-- `disableBackHistoryAPI` is not set, so Back should go from the player to the
-  song list. Not checked on the TV yet.
-- The app asks the server for an answer (`fetch` with `no-cors`) before opening
-  it, because an address that is down would leave the app on an error page.
-
-## Not tested on the TV yet
-
-Install, on-screen keyboard, Back key, smooth playback, microphone.
+- Web Audio instead of two `<audio>` elements: music and singer stay exactly
+  aligned, and the lyrics get an exact clock.
+- The music starts as soon as it is loaded; the singer's track joins later.
+- The backdrop is the cover drawn at 32 x 18 and stretched. A CSS blur costs frames.
+- The phone remote is Nightingale's own page. It works because `player.js`
+  publishes the same status, progress and options as Nightingale's player.
+- An installed app is a secure context on webOS, so `navigator.mediaDevices`
+  exists without https. Scoring could be built on that. Without a USB microphone
+  plugged in, the TV lists no audio input; with one is untested.
 
 ## Rules
 

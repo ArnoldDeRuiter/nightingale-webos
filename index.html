@@ -1,155 +1,70 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Nightingale</title>
-<style>
-html, body { margin: 0; height: 100%; background: #141226; color: #fff; font-family: sans-serif; }
-main { position: fixed; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 32px; }
-h1 { font-size: 64px; margin: 0 0 24px; }
-p { margin: 16px 0; color: #c9c5e6; }
-#error { color: #ffb4a8; min-height: 40px; }
-input, button { font-size: 36px; padding: 18px 28px; border-radius: 12px; border: 4px solid transparent; outline: none; }
-input { width: 760px; background: #2a2648; color: #fff; }
-button { margin-left: 16px; background: #7c5cff; color: #fff; }
-input:focus, button:focus { border-color: #fff; }
-[hidden] { display: none; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<canvas id="backdrop" width="32" height="18"></canvas>
+<div id="shade"></div>
+
+<section id="connect" hidden>
   <h1>Nightingale</h1>
-  <div id="opening" hidden>
-    <p id="address"></p>
-    <p>Press OK to use another server</p>
-  </div>
+  <p id="connecting" hidden></p>
   <form id="setup" hidden>
     <p>Address of your Nightingale server</p>
     <input id="server" type="text" placeholder="192.168.1.10:64448" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <button id="connect" type="submit">Connect</button>
+    <button id="submit" type="submit">Connect</button>
     <p id="error"></p>
   </form>
-</main>
-<script>
-(function () {
-  var KEY = "server";
-  var CHANGE_MS = 2000;   // time to press OK before the server opens
-  var TIMEOUT_MS = 8000;
-  var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://..."}
-  var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
-  var ENTER = 13, LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40;
+</section>
 
-  var opening = document.getElementById("opening");
-  var setup = document.getElementById("setup");
-  var input = document.getElementById("server");
-  var connect = document.getElementById("connect");
-  var error = document.getElementById("error");
-  var attempt = 0;        // a newer attempt makes the older one do nothing
-  var current = null;
+<section id="library" hidden>
+  <header>
+    <h1 id="focused-title"></h1>
+    <p id="focused-artist"></p>
+  </header>
+  <div id="scroller"><div id="grid"></div></div>
+  <footer>
+    <span><i class="green"></i>Add to queue</span>
+    <span><i class="blue"></i>Phone remote</span>
+    <span><i class="yellow"></i>Server</span>
+  </footer>
+</section>
 
-  function normalize(text) {
-    text = text.trim();
-    if (!text) return null;
-    if (!/^https?:\/\//i.test(text)) text = "http://" + text;
-    try {
-      return new URL(text).origin + "/";
-    } catch (e) {
-      return null;
-    }
-  }
+<section id="player" hidden>
+  <header>
+    <h2 id="song-title"></h2>
+    <p id="song-artist"></p>
+  </header>
+  <div id="lyrics">
+    <div id="countdown"></div>
+    <div id="line"></div>
+    <div id="next"></div>
+  </div>
+  <p id="status"></p>
+  <footer>
+    <div id="controls">
+      <span><i class="red"></i>Singer <b id="guide"></b></span>
+      <span>◀ ▶ 10 seconds</span>
+      <span>▲ ▼ Singer volume</span>
+      <span>OK Pause</span>
+    </div>
+    <div id="bar"><div id="played"></div></div>
+    <div id="times"><span id="elapsed"></span><span id="total"></span></div>
+  </footer>
+</section>
 
-  function showSetup(address, message) {
-    attempt++;
-    opening.hidden = true;
-    setup.hidden = false;
-    connect.disabled = false;
-    input.value = address || "";
-    error.textContent = message || "";
-    input.focus();
-  }
+<div id="remote" hidden>
+  <h2>Phone remote</h2>
+  <img id="qr" alt="">
+  <p id="remote-text"></p>
+</div>
+<div id="toast"></div>
 
-  // Asks the server first: opening an address that is down would leave the app on an error page.
-  function open(address, waitMs) {
-    var mine = ++attempt;
-    var started = Date.now();
-    var timer = setTimeout(failed, TIMEOUT_MS);
-    function failed() {
-      clearTimeout(timer);
-      if (mine === attempt) showSetup(address, "No answer from " + address);
-    }
-    fetch(address, { mode: "no-cors", cache: "no-store" }).then(function () {
-      clearTimeout(timer);
-      setTimeout(function () {
-        if (mine !== attempt) return;
-        localStorage.setItem(KEY, address);
-        // replace: Back must not return to this page, which would open the server again.
-        location.replace(address);
-      }, Math.max(0, waitMs - (Date.now() - started)));
-    }, failed);
-  }
-
-  setup.addEventListener("submit", function (event) {
-    event.preventDefault();
-    var address = normalize(input.value);
-    if (!address) {
-      error.textContent = "Enter an address, such as 192.168.1.10:64448";
-      return;
-    }
-    connect.disabled = true;
-    error.textContent = "Connecting to " + address;
-    open(address, 0);
-  });
-
-  document.addEventListener("keydown", function (event) {
-    if (!opening.hidden) {
-      if (event.keyCode === ENTER) {
-        event.preventDefault();
-        showSetup(current);
-      }
-      return;
-    }
-    // Holding OK on the opening screen must not submit the form that replaces it.
-    if (event.keyCode === ENTER && event.repeat) event.preventDefault();
-    if (event.keyCode === DOWN || (event.keyCode === RIGHT && input.selectionStart === input.value.length)) connect.focus();
-    if (event.keyCode === UP || (event.keyCode === LEFT && document.activeElement === connect)) input.focus();
-  });
-
-  // The file survives a reinstall, unlike localStorage. Reading it needs root through Homebrew Channel;
-  // without that, or without the file, done(null) is called.
-  function readConfig(done) {
-    var finished = false;
-    function finish(address) {
-      if (finished) return;
-      finished = true;
-      done(address);
-    }
-    setTimeout(function () { finish(null); }, CONFIG_MS);
-    try {
-      var bridge = new PalmServiceBridge();
-      bridge.onservicecallback = function (message) {
-        try {
-          finish(normalize(JSON.parse(JSON.parse(message).stdoutString).server));
-        } catch (e) {
-          finish(null);
-        }
-      };
-      bridge.call("luna://org.webosbrew.hbchannel.service/exec", JSON.stringify({ command: "cat " + CONFIG_FILE }));
-    } catch (e) {
-      finish(null);
-    }
-  }
-
-  readConfig(function (configured) {
-    current = configured || localStorage.getItem(KEY);
-    if (!current) {
-      showSetup();
-      return;
-    }
-    document.getElementById("address").textContent = "Opening " + current;
-    opening.hidden = false;
-    open(current, CHANGE_MS);
-  });
-})();
-</script>
+<script src="js/api.js"></script>
+<script src="js/player.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

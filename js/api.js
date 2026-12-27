@@ -1,0 +1,65 @@
+// The Nightingale server: commands, files and live events. An installed app may call it directly, without CORS.
+var Api = (function () {
+  var base = null;
+  var socket = null;
+  var retry = null;
+  var listeners = {};
+
+  function command(name, args) {
+    return fetch(base + "/api/cmd/" + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(args || {})
+    }).then(function (response) {
+      if (!response.ok) return response.text().then(function (text) { throw new Error(text || "HTTP " + response.status); });
+      return response.status === 204 ? null : response.json();
+    });
+  }
+
+  // For state the phone remote shows: the song must go on when the server misses one.
+  function publish(name, args) {
+    command(name, args).catch(function () {});
+  }
+
+  function listen() {
+    clearTimeout(retry);
+    var mine = socket = new WebSocket(base.replace(/^http/, "ws") + "/ws");
+    mine.onopen = function () { emit("connected"); };
+    mine.onmessage = function (message) {
+      var event;
+      try { event = JSON.parse(message.data); } catch (e) { return; }
+      emit(event.type, event.payload);
+    };
+    mine.onclose = function () {
+      if (mine === socket) retry = setTimeout(listen, 3000);
+    };
+  }
+
+  function emit(type, payload) {
+    if (listeners[type]) listeners[type](payload);
+  }
+
+  return {
+    command: command,
+    publish: publish,
+    on: function (type, callback) { listeners[type] = callback; },
+    use: function (address) {
+      base = address.replace(/\/$/, "");
+      if (socket) { var old = socket; socket = null; old.close(); }
+      listen();
+    },
+    file: function (path) { return base + "/api/asset?path=" + encodeURIComponent(path); },
+    remote: function () { return fetch(base + "/api/remote").then(function (r) { return r.json(); }); },
+    // Every song, a page at a time.
+    songs: function () {
+      var all = [], size = 500;
+      function page() {
+        return command("load_songs", { params: { filters: {}, skip: all.length, take: size } }).then(function (result) {
+          all = all.concat(result.processed);
+          return result.processed.length === size ? page() : all;
+        });
+      }
+      return page();
+    }
+  };
+})();

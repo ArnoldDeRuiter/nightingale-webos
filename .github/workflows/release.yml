@@ -68,7 +68,7 @@ jobs:
               "version": version,
               "type": app["type"],
               "title": app["title"],
-              "appDescription": "Unofficial launcher for a self-hosted Nightingale karaoke server. Asks for the server address once.",
+              "appDescription": "Unofficial karaoke app for a self-hosted Nightingale server: large covers and lyrics, a queue and the phone remote.",
               "iconUri": f"https://raw.githubusercontent.com/{repo}/master/icon.png",
               "sourceUrl": f"https://github.com/{repo}",
               "rootRequired": False,

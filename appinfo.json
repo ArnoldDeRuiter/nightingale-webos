@@ -9,5 +9,6 @@
     "largeIcon": "icon.png",
     "bgColor": "#141226",
     "iconColor": "#141226",
-    "splashBackground": "splash.png"
+    "splashBackground": "splash.png",
+    "disableBackHistoryAPI": true
 }

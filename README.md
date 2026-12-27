@@ -1,28 +1,37 @@
 # Nightingale (webOS)
 
-Unofficial app for rooted LG webOS TVs that opens your own
-[Nightingale](https://github.com/rzru/nightingale) karaoke server full screen.
-Not affiliated with Nightingale. Use at your own risk.
+Unofficial karaoke app for rooted LG webOS TVs, for your own
+[Nightingale](https://github.com/rzru/nightingale) server. Not affiliated with
+Nightingale. Use at your own risk.
 
-> **Status:** tested in Chrome on a computer, not on a TV yet.
+- Songs as large covers, made for the arrow keys
+- Large lyrics that fill word by word, with a countdown before you start
+- The original singer off, or as loud as you like
+- A queue, and Nightingale's phone remote to fill it and control the TV
+
+Tested on webOS TV 10.3 (webOS 26), with Nightingale 1.5.0.
 
 ## What you need
 
-- Nightingale running in its self-hosted web mode, for example in
-  [Docker](https://nightingale.cafe/docs/docker.html). The server does the
-  heavy work: separating the vocals and timing the lyrics.
-- A TV that can reach that server.
+Nightingale running in its self-hosted web mode, for example in
+[Docker](https://nightingale.cafe/docs/docker.html), on an address the TV can
+reach. The server does the heavy work: separating the vocals and timing the
+lyrics. Adding and preparing songs is also done there, in a normal browser.
 
-## How it works
+On the first start the app asks for the address of your server, such as
+`192.168.1.10:64448`, and remembers it.
 
-Nightingale's player is a web page, so this app only opens it in the TV's own
-browser engine. On the first start it asks for the address of your server, such
-as `192.168.1.10:64448`, and remembers it. After that it opens the server by
-itself.
+## Remote control
 
-- **Other server:** press OK while "Opening ..." is on the screen (2 seconds).
-- **Server does not answer:** the app shows the address screen again instead of
-  a browser error.
+| Button | Songs | Player |
+| --- | --- | --- |
+| OK | Play | Pause, resume |
+| Arrows | Choose | Left and right: 10 seconds. Up and down: volume of the original singer |
+| Red | | Original singer on or off |
+| Green | Add to queue | |
+| Blue | QR code for the phone remote | QR code for the phone remote |
+| Yellow | Another server | |
+| Back | Close the app | Back to the songs |
 
 ### Setting the address from a file (optional)
 
@@ -35,17 +44,15 @@ put it in `/var/lib/webosbrew/nightingale.json` on the TV:
 
 The app reads this file on every start, through Homebrew Channel, which needs
 root. The file wins over the remembered address, so an address typed on the TV
-then only counts for that one time.
+then only counts until the app closes.
 
-## Microphone and scoring
+## Not in this app
 
-Playing songs with lyrics does not need a microphone. Scoring does, and it is
-untested on a TV:
+- Scores and microphones
+- Video backgrounds, and the video of video files
+- Changing key or tempo
 
-- The microphone has to be connected to the TV, and the TV has to accept it.
-- Browsers only allow a microphone on secure pages. On plain `http` Nightingale
-  probably reports that there is no microphone. Putting the server behind
-  `https` with a certificate the TV trusts solves that part.
+Nightingale's own page in a browser has all of these.
 
 ## Installing
 

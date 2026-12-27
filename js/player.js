@@ -1,0 +1,290 @@
+// Plays one song: the music and the original singer as two exactly aligned tracks, and the lyrics on top.
+var Player = (function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var context = null, guideGain = null;
+  var guide = 0, lastGuide = 0.3;
+  var song = null, load = 0;             // load: a newer song makes older downloads do nothing
+  var music = null, vocals = null, sources = [];
+  var offset = 0, startedAt = 0, playing = false, finished = false;
+  var lines = [], shown = -1, words = [], frame = 0, countdown = "";
+  var published = 0, quiet = null;
+  var hooks = { ended: function () {}, hasNext: function () { return false; } };
+
+  function audio() {
+    if (!context) {
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      guideGain = context.createGain();
+      guideGain.gain.value = guide;
+      guideGain.connect(context.destination);
+    }
+    return context;
+  }
+
+  function duration() { return music ? music.duration : song ? song.duration_secs : 0; }
+  function position() {
+    if (!playing) return offset;
+    return Math.max(0, Math.min(duration(), offset + context.currentTime - startedAt));
+  }
+
+  // ---- Sound
+
+  function connect(buffer, output, at) {
+    var source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(output);
+    var now = context.currentTime;
+    if (at < buffer.duration) source.start(0, at);
+    sources.push(source);
+    return now;
+  }
+
+  function stopSources() {
+    sources.forEach(function (source) {
+      source.onended = null;
+      try { source.stop(); } catch (e) {}
+      source.disconnect();
+    });
+    sources = [];
+  }
+
+  function start(at) {
+    stopSources();
+    offset = Math.max(0, Math.min(at, duration()));
+    startedAt = connect(music, context.destination, offset);
+    if (vocals) connect(vocals, guideGain, offset);
+    playing = true;
+  }
+
+  function decode(path) {
+    return fetch(Api.file(path)).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.arrayBuffer();
+    }).then(function (data) {
+      return new Promise(function (resolve, reject) { audio().decodeAudioData(data, resolve, reject); });
+    });
+  }
+
+  // ---- Screen
+
+  function time(seconds) {
+    seconds = Math.floor(seconds);
+    return Math.floor(seconds / 60) + ":" + ("0" + seconds % 60).slice(-2);
+  }
+
+  function showControls() {
+    $("player").classList.remove("quiet");
+    clearTimeout(quiet);
+    if (playing) quiet = setTimeout(function () { $("player").classList.add("quiet"); }, 5000);
+  }
+
+  function showGuide() {
+    $("guide").textContent = song && song.no_stems ? "always on" : guide ? Math.round(guide * 100) + "%" : "off";
+  }
+
+  function showLine(index) {
+    shown = index;
+    var line = lines[index];
+    $("line").textContent = "";
+    words = [];
+    $("next").textContent = lines[index + 1] ? lines[index + 1].text : "";
+    if (!line) return;
+    $("line").className = line.text.length > 30 ? "long" : "";
+    line.words.forEach(function (word, i) {
+      if (i && line.spaced) $("line").appendChild(document.createTextNode(" "));
+      var element = document.createElement("span");
+      element.className = "word";
+      element.textContent = word.word;
+      $("line").appendChild(element);
+      words.push({ start: word.start, end: word.end, element: element, filled: -1 });
+    });
+  }
+
+  function showCountdown(wait) {
+    var text = "";
+    if (wait > 3) text = "♪ " + Math.ceil(wait);
+    else if (wait > 0 && countdown) text = "•••".slice(0, Math.ceil(wait));
+    if (text === countdown) return;
+    countdown = text;
+    $("countdown").innerHTML = text[0] === "•" ? text.replace(/•/g, "<b></b>") : text;
+  }
+
+  function draw() {
+    if (!song) return;
+    frame = requestAnimationFrame(draw);
+    var now = position();
+    var index = 0;
+    while (index < lines.length && lines[index].end + 0.25 < now) index++;
+    if (index !== shown) showLine(index);
+    showCountdown(lines[index] && music ? lines[index].start - now : 0);
+    words.forEach(function (word) {
+      var filled = now >= word.end ? 1 : now <= word.start ? 0 : (now - word.start) / (word.end - word.start);
+      if (filled === word.filled) return;
+      word.filled = filled;
+      word.element.style.backgroundPosition = (100 - filled * 100) + "% 0";
+    });
+    if (Date.now() - published > 1000) {
+      $("elapsed").textContent = time(now);
+      $("played").style.transform = "scaleX(" + (duration() ? now / duration() : 0) + ")";
+      publishProgress();
+    }
+    if (playing && music && now >= duration() - 0.05) finish();
+  }
+
+  // ---- Phone remote
+
+  function status() {
+    return { active: !!song, paused: !!song && !playing && !finished, finished: finished, hasNext: hooks.hasNext(), sessionPlayback: false };
+  }
+
+  function publishProgress() {
+    published = Date.now();
+    var now = position(), state = status(), previous = null, next = null;
+    lines.forEach(function (line) {
+      if (line.start < now - 1.5) previous = line.start;
+      if (next === null && line.start > now + 0.2) next = line.start;
+    });
+    var ms = function (seconds) { return seconds === null ? null : Math.round(seconds * 1000); };
+    state.playing = playing;
+    state.positionMs = ms(now);
+    state.durationMs = ms(duration());
+    state.skipIntro = !!lines.length && now < lines[0].start - 5;
+    state.skipOutro = !!lines.length && now > lines[lines.length - 1].end;
+    state.previousLineMs = ms(previous);
+    state.nextLineMs = ms(next);
+    Api.publish("set_playback_progress", state);
+  }
+
+  function publishStatus() {
+    Api.publish("set_playback_status", status());
+    publishProgress();
+  }
+
+  function publishOptions() {
+    Api.publish("set_playback_options", {
+      guideVolume: guide, guideAvailable: !!song && !song.no_stems, multiplayer: false,
+      micEnabled: false, micMonitorEnabled: false, selectedMicId: null, microphones: [],
+      // The phone hides the singer's volume when there is no theme.
+      themes: [{ key: "cover", label: "Cover" }], themeKey: "cover",
+      flavors: [], flavorKey: "", flavorAvailable: false
+    });
+  }
+
+  // ---- Actions
+
+  function play(next) {
+    stop(true);
+    var mine = ++load;
+    song = next;
+    $("song-title").textContent = song.title;
+    $("song-artist").textContent = song.artist;
+    $("total").textContent = time(song.duration_secs);
+    $("status").textContent = "Loading…";
+    showGuide();
+    showControls();
+    publishOptions();
+    publishStatus();
+    draw();
+    audio().resume();
+    var hash = { fileHash: song.file_hash };
+    var current = function () { return mine === load; };
+    Api.command("load_transcript", hash).then(function (transcript) {
+      if (!current()) return;
+      var spaced = ["ja", "zh", "yue", "th"].indexOf(transcript.language) < 0;
+      lines = transcript.segments.filter(function (line) { return line.words && line.words.length; }).map(function (line) {
+        return { start: line.start, end: line.end, text: line.text.trim(), words: line.words, spaced: spaced };
+      });
+      shown = -1;
+    }).catch(function () {
+      if (current()) $("next").textContent = "No lyrics for this song";
+    });
+    Api.command("get_audio_paths", hash).then(function (paths) {
+      var singer = paths.vocals ? decode(paths.vocals) : Promise.resolve(null);
+      singer.catch(function () {});
+      return decode(paths.instrumental).then(function (buffer) {
+        if (!current()) return;
+        music = buffer;
+        $("status").textContent = "";
+        $("total").textContent = time(duration());
+        start(offset);
+        showControls();
+        publishStatus();
+        // The singer may join a moment later: nobody has to wait for a track that is usually silent.
+        return singer.then(function (voice) {
+          if (!current() || !voice) return;
+          vocals = voice;
+          if (playing) connect(vocals, guideGain, position());
+        }, function () {});
+      });
+    }).catch(function (error) {
+      if (current()) $("status").textContent = "This song does not play\n" + error.message;
+    });
+  }
+
+  function stop(silent) {
+    load++;
+    cancelAnimationFrame(frame);
+    stopSources();
+    song = music = vocals = null;
+    lines = []; words = []; shown = -1; countdown = "";
+    offset = 0; playing = finished = false;
+    ["line", "next", "countdown", "status"].forEach(function (id) { $(id).textContent = ""; });
+    if (!silent) publishStatus();
+  }
+
+  function pause() {
+    if (!playing) return;
+    offset = position();
+    playing = false;
+    stopSources();
+    $("status").textContent = "";
+    showControls();
+    publishStatus();
+  }
+
+  function resume() {
+    if (playing || !music || finished) return;
+    audio().resume();
+    start(offset);
+    showControls();
+    publishStatus();
+  }
+
+  function seek(seconds) {
+    if (!music || finished) return;
+    var at = Math.max(0, Math.min(seconds, duration() - 0.1));
+    if (playing) start(at); else offset = at;
+    published = 0;
+    showControls();
+  }
+
+  function finish() {
+    offset = duration();
+    playing = false;
+    finished = true;
+    stopSources();
+    publishStatus();
+    hooks.ended();
+  }
+
+  function setGuide(volume, remember) {
+    guide = Math.max(0, Math.min(1, Math.round(volume * 20) / 20));
+    if (guide) lastGuide = guide;
+    if (guideGain) guideGain.gain.setTargetAtTime(guide, context.currentTime, 0.03);
+    if (remember !== false) localStorage.setItem("guide", guide);
+    showGuide();
+    if (song) { showControls(); publishOptions(); }
+  }
+
+  return {
+    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, setGuide: setGuide,
+    publishStatus: publishStatus,
+    toggle: function () { if (playing) pause(); else resume(); },
+    skip: function (seconds) { seek(position() + seconds); },
+    skipIntro: function () { if (lines.length) seek(lines[0].start - 3); },
+    skipOutro: function () { if (song && music && !finished) finish(); },
+    toggleGuide: function () { setGuide(guide ? 0 : lastGuide); },
+    changeGuide: function (step) { setGuide(guide + step); },
+    active: function () { return !!song; },
+    finished: function () { return finished; }
+  };
+})();

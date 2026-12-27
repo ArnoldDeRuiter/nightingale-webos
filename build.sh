@@ -13,7 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 DATA_DIR="$WORK/data/$INSTALL_ROOT"
 mkdir -p "$DATA_DIR"
-cp -R appinfo.json index.html icon.png splash.png "$DATA_DIR/"
+cp -R appinfo.json index.html icon.png splash.png style.css js "$DATA_DIR/"
 
 # packageinfo.json is separate from appinfo.json and lives at a different
 # path entirely -- required by the on-device installer (appinstalld), or
@@ -44,7 +44,7 @@ Priority: optional
 Architecture: all
 Installed-Size: $INSTALLED_SIZE
 Maintainer: ArnoldDeRuiter
-Description: Unofficial launcher for a self-hosted Nightingale karaoke server on rooted webOS TVs.
+Description: Unofficial karaoke app for a self-hosted Nightingale server, for rooted webOS TVs.
 webOS-Package-Format-Version: 2
 webOS-Packager-Version: x.y.x
 EOF

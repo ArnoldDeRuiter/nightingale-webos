@@ -77,7 +77,7 @@ async function search(text) {
   try {
     const known = new Set(ready.map((song) => plain(`${song.title}|${song.artist}`)));
     const others = await call(`${REQUESTS}/api/wishes/search?q=${encodeURIComponent(text)}`);
-    return { songs: result.concat(others.filter((song) => !known.has(plain(`${song.title}|${song.artist}`))).slice(0, 15)
+    return { songs: result.concat(others.filter((song) => !known.has(plain(`${song.title}|${song.artist}`))).slice(0, SHOWN)
       .map(({ title, artist, file }) => ({ title, artist, file }))) };
   } catch {
     return { songs: result, note: "Songs to request cannot be searched right now." };

@@ -105,8 +105,9 @@ there.
 | On the TV | **Request a song** in the top row |
 | On a phone or computer | `http://192.168.1.10:64450/request`, under "Song not in the list? Ask for it" |
 
-1. Search for an artist, a title or both. Songs by the artist you typed come first;
-   with **Search titles first**, songs with those words in the title do.
+1. Search for an artist, a title or both. For an artist or album you get everything you own of it, then the
+   best known songs you do not have. For a title, the best matches come first. **Search titles first** looks at titles only.
+   Up and down go through all of them, left and right 7 at a time.
 2. Songs marked **In your music** are in your music folder already. They are copied,
    not downloaded, and your own file stays as it is. For the others, Lidarr looks for
    a download.
@@ -119,6 +120,14 @@ counts under the name "TV".
 Before a party: **Ask for a whole list**, on the phone page. Paste the link of a public Deezer playlist, or lines with
 "artist - title". The songs are made ready in the background, three at a time and after everybody's own requests, and
 are not put in the queue. At most 100 songs can wait.
+
+### Removing a song
+
+OK on a song, then **Remove**, and once more to be sure. This needs KaraokeDock too. The song leaves Nightingale and the
+queue; its karaoke copy moves to the folder `.removed` in Nightingale's songs folder and is deleted after 30 days, when
+another song is removed. Your own music folder is not touched, and scores stay. To get a song back, request it again.
+
+There is no password: everybody who can open KaraokeDock on your network can remove songs.
 
 ### Setting up KaraokeDock
 

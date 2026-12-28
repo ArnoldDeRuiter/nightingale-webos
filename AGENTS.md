@@ -76,6 +76,11 @@ every change. Changes to `appinfo.json` only count after a real install.
 - Screen saver: `js/screensaver.js` registers with `com.webos.service.tvpower` and answers
   `ack: false` while a song plays. Test: `turnOnScreenSaver`, then `getPowerState`
   (webOS 10.3.1: stays `Active` in a song, becomes `Screen Saver` when paused).
+- Highlight in the song list (TV, 2026-12-28): new colours on the three lights, 1700 pixel CSS gradients, cost 3 frames at
+  every move. They are canvases of 128 pixels now, enlarged by CSS: no frames lost, also with 300 songs. Cards need
+  `will-change: transform`.
+- Removing a song: `/api/wishes/remove` of KaraokeDock moves the file and asks Nightingale to scan, which then forgets the
+  song. Nightingale has no command for it, and sees its songs folder read-only.
 - OLED: nothing may stay still for long. The screens shift every 30 seconds
   (`shift`), the player's title and bar hide after 5 seconds, and everything fades
   after a minute without a button press unless a song plays (`awake`).

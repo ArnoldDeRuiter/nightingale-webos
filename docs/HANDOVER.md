@@ -50,6 +50,8 @@ server setup are in the private repos next to it:
 | Video streams from the server | Nothing is stored on the TV. At most six clips for each of the five subjects on the server |
 | A video waits for the sound, never the other way | The TV restarts a video after every jump or change of speed |
 | Requests may add music, never replace files | Captain's own music comes first |
+| Removing a song keeps its file for 30 days | One wrong press on a remote must not lose anything |
+| Long lists draw only the 7 rows that fit | Fast with any number of songs, and nothing to animate |
 
 ## Working on it
 
@@ -153,6 +155,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 | Problem | Cause, and what to do |
 | --- | --- |
 | A test changed the key of a real song | Only `Api.command` was blocked. Block `window.fetch`, as `test/page.py` does |
+| Deezer's `artist:"name"` search gives nothing or junk | It stopped working. KaraokeDock asks for the artist, then for the top songs |
+| The highlight lost frames | Repainting something large at the same moment. Measure with `requestAnimationFrame` on the TV |
 | A song's video ran behind on the TV | Small speed corrections. See the video lines in `AGENTS.md` |
 | A video started twice | `Film.stop` told `js/backdrop.js`, which started it again inside the first start. Callbacks that call back: check them |
 | A song was "ready" and then not | KaraokeDock lets Nightingale prepare it twice. `hold` in `js/app.js` |

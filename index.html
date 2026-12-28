@@ -9,7 +9,7 @@
 <video id="film" muted playsinline></video>
 <div id="veil" hidden></div>
 <canvas id="visual" width="960" height="540" hidden></canvas>
-<div id="glow"><div></div><div></div><div></div></div>
+<div id="glow"><canvas width="128" height="128"></canvas><canvas width="128" height="128"></canvas><canvas width="128" height="128"></canvas></div>
 
 <section id="connect" hidden>
   <h1>Nightingale</h1>
@@ -40,7 +40,7 @@
   <form id="search">
     <input id="wanted" type="text" maxlength="200" placeholder="Artist and title" autocomplete="off" autocapitalize="off" spellcheck="false">
   </form>
-  <div id="request-line"><p id="request-text"></p><div id="titles">Search titles first</div></div>
+  <div id="request-line"><p id="request-text"></p><span id="place"></span><div id="titles">Search titles first</div></div>
   <div id="rows"></div>
 </section>
 

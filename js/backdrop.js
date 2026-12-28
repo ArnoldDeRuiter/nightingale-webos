@@ -29,7 +29,14 @@ var Backdrop = (function () {
 
   function setColors(list) {
     colors = list;
-    Array.prototype.forEach.call($("glow").children, function (light, i) { light.style.setProperty("--color", list[i % list.length]); });
+    Array.prototype.forEach.call($("glow").children, function (light, i) {
+      var paint = light.getContext("2d"), glow = paint.createRadialGradient(64, 64, 0, 64, 64, 64);
+      glow.addColorStop(0, list[i % list.length]);
+      glow.addColorStop(1, "transparent");
+      paint.globalCompositeOperation = "copy";
+      paint.fillStyle = glow;
+      paint.fillRect(0, 0, 128, 128);
+    });
   }
 
   function select(key) {
@@ -148,6 +155,7 @@ var Backdrop = (function () {
     show();
   }
 
+  setColors(colors);
   select(localStorage.getItem("background") || style);
 
   return {

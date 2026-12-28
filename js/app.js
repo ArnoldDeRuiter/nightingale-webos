@@ -720,7 +720,8 @@
 
   var STATUS = { new: "Waiting", searching: "Looking for it", downloading: "Downloading", preparing: "Making the karaoke version", ready: "Ready to sing", failed: "Failed" };
   var FIELD = -2, TITLES = -1;            // what comes above the rows
-  var rows = [], row = FIELD, found = false, asking = 0, titlesFirst = false;
+  var ROWS = 7;                           // as many as fit under the search field
+  var rows = [], first = 0, row = FIELD, found = false, asking = 0, titlesFirst = false;
 
   function showRequests() {
     show("request");
@@ -730,19 +731,31 @@
   }
 
   function setRow(index) {
+    var from = first;
     row = index;
-    Array.prototype.forEach.call($("rows").children, function (element, i) { element.classList.toggle("focus", i === index); });
+    if (row >= 0) first = Math.max(row - ROWS + 1, Math.min(row, first));
+    if (first !== from) drawRows();
+    Array.prototype.forEach.call($("rows").children, function (element, i) { element.classList.toggle("focus", first + i === row); });
+    $("place").textContent = rows.length > ROWS ? (row >= 0 ? row + 1 + " of " : "") + rows.length : "";
     $("titles").classList.toggle("focus", index === TITLES);
     if (index === FIELD) $("wanted").focus(); else $("wanted").blur();
   }
 
-  // Seven rows fit under the search field.
   function setRows(list, areFound) {
-    var stay = areFound === found ? Math.min(row, Math.min(list.length, 7) - 1) : -1;
+    var stay = areFound === found ? Math.min(row, list.length - 1) : -1;
+    if (areFound !== found || stay < 0) first = 0;
+    first = Math.max(0, Math.min(first, list.length - ROWS));
     found = areFound;
-    rows = list.slice(0, 7);
+    rows = list;
+    drawRows();
+    setRow(stay >= 0 ? stay : row >= 0 ? FIELD : row);
+  }
+
+  // Only the rows that fit are there. Going further replaces them, which stays fast with any number of songs.
+  function drawRows() {
     $("rows").textContent = "";
-    rows.forEach(function (item, index) {
+    rows.slice(first, first + ROWS).forEach(function (item, i) {
+      var index = first + i;
       var element = document.createElement("div"), name = document.createElement("div"), artist = document.createElement("small"), state = document.createElement("small");
       element.className = "row";
       name.textContent = item.title;
@@ -755,7 +768,6 @@
       element.addEventListener("click", function () { setRow(index); runRow(); });
       $("rows").appendChild(element);
     });
-    if (stay >= 0) setRow(stay); else if (row >= 0) row = FIELD;
   }
 
   // Leaves the text alone when message is not given.
@@ -783,7 +795,7 @@
     Api.ask("/search?q=" + encodeURIComponent(text) + (titlesFirst ? "&titles=1" : "")).then(function (list) {
       if (mine !== asking || screen !== "request") return;
       setRows(list, true);
-      $("request-text").textContent = list.length ? "OK on a song requests it" : "No songs found";
+      $("request-text").textContent = list.length ? "OK on a song requests it" + (list.length > ROWS ? ". Left and right: " + ROWS + " songs at a time" : "") : "No songs found";
       if (list.length && !stay) setRow(0);
     }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; });
   }
@@ -809,8 +821,15 @@
     }
     if (code === KEY.DOWN && row < rows.length - 1) { event.preventDefault(); setRow(row + 1); }
     if (code === KEY.UP && row > FIELD) { event.preventDefault(); setRow(row - 1); }
+    if (row >= 0 && (code === KEY.LEFT || code === KEY.RIGHT)) {
+      event.preventDefault();
+      setRow(Math.max(0, Math.min(rows.length - 1, row + (code === KEY.LEFT ? -ROWS : ROWS))));
+    }
   }
 
+  $("rows").addEventListener("wheel", function (event) {
+    if (rows.length) setRow(Math.max(0, Math.min(rows.length - 1, Math.max(row, 0) + (event.deltaY > 0 ? 1 : -1))));
+  });
   $("titles").addEventListener("click", function () { setRow(TITLES); toggleTitles(); });
   $("wanted").addEventListener("focus", function () { if (row !== FIELD) setRow(FIELD); });
   $("search").addEventListener("submit", function (event) { event.preventDefault(); searchSongs(); });
@@ -1077,9 +1096,28 @@
     if (!item.song.is_analyzed) {
       var state = preparing[item.song.file_hash];
       if (item.song.held || state && !state.Failed) return toast(progress(item.song));
-      return openSheet([{ label: text("Prepare this song"), run: prepare }]);
+      return openSheet([{ label: text("Prepare this song"), run: prepare }].concat(removeItems(item.song)));
     }
-    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); }), tempoItem(item.song, function (tempo) { changeTempo(item.song, tempo); })]);
+    openSheet([{ label: text("Sing now"), run: select }, { label: text("Add to queue"), run: addToQueue }, singersItem(), keyItem(item.song, function (steps) { changeKey(item.song, steps); }), tempoItem(item.song, function (tempo) { changeTempo(item.song, tempo); })].concat(removeItems(item.song)));
+  }
+
+  // KaraokeDock does this: Nightingale has no way to remove a song.
+  function removeItems(song) {
+    if (!Api.canRequest()) return [];
+    return [{ label: text("Remove"), run: function () {
+      openSheet([
+        { label: text("Keep it"), run: songSheet },
+        { label: text("Yes, remove " + song.title), run: function () { removeSong(song); } }
+      ]);
+    } }];
+  }
+
+  function removeSong(song) {
+    toast("Removing " + song.title + "…");
+    Api.ask("/remove", { hash: song.file_hash }).then(function (result) {
+      toast(result.message);
+      return refresh();
+    }).catch(function (error) { toast(error.message); });
   }
 
   function speedName() { return { 1: "normal", 0.85: "slower", 0.7: "slowest" }[Player.speed()]; }

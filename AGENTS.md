@@ -82,7 +82,8 @@ every change. Changes to `appinfo.json` only count after a real install.
 - Removing a song: `/api/wishes/remove` of KaraokeDock moves the file and asks Nightingale to scan, which then forgets the
   song. Nightingale has no command for it, and sees its songs folder read-only.
 - Cover colours are read one at a time while nobody moves (`readColors`), and kept in `localStorage` as `cover-colors`:
-  reading them under the highlight lost about 20 frames in the first round after a start. Not measured on the TV yet.
+  reading them under the highlight lost about 20 frames in the first round after a start. Now 0 to 2 (TV, three starts).
+- The request screen reloads its list every 10 seconds, but not during a search: that threw the answer away (until 0.11.0).
 - While somebody types (`typing()` in `js/app.js`), moving the pointer over songs changes nothing, or the TV's keyboard would
   close. A click or OK does. `keyboardStateChange` tells when the TV put its keyboard away by itself.
 - OLED: nothing may stay still for long. The screens shift every 30 seconds

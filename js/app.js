@@ -756,7 +756,7 @@
   var FIELD = -2, TITLES = -1;            // what comes above the rows
   // kind: "wishes" (asked for earlier), "found" (by a search) or "removed" (can be put back).
   var ROWS = 7;                           // as many as fit under the search field
-  var rows = [], first = 0, row = FIELD, kind = "wishes", asking = 0, titlesFirst = false;
+  var rows = [], first = 0, row = FIELD, kind = "wishes", asking = 0, searching = 0, titlesFirst = false;
 
   function showRows(title, removed) {
     show("request");
@@ -884,13 +884,14 @@
   function searchSongs(stay) {
     var text = $("wanted").value.trim(), mine = ++asking;
     if (!text) return loadWishes("");
+    searching = mine;                    // the list of wishes waits: loading it would throw the answer away
     $("request-text").textContent = "Searching…";
     Api.ask("/search?q=" + encodeURIComponent(text) + (titlesFirst ? "&titles=1" : "")).then(function (list) {
       if (mine !== asking || screen !== "request") return;
       setRows(list, "found");
       $("request-text").textContent = list.length ? "OK on a song requests it" + (list.length > ROWS ? ". Left and right: " + ROWS + " songs at a time" : "") : "No songs found";
       if (list.length && !stay) setRow(0);
-    }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; });
+    }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; }).then(function () { if (searching === mine) searching = 0; });
   }
 
   function runRow() {
@@ -929,7 +930,7 @@
   $("titles").addEventListener("click", function () { setRow(TITLES); toggleTitles(); });
   $("wanted").addEventListener("focus", function () { if (row !== FIELD) setRow(FIELD); });
   $("search").addEventListener("submit", function (event) { event.preventDefault(); $("wanted").blur(); searchSongs(); });
-  setInterval(function () { if (screen === "request" && kind === "wishes") loadWishes(); }, 10000);
+  setInterval(function () { if (screen === "request" && kind === "wishes" && !searching) loadWishes(); }, 10000);
 
   // ---- Phone remote
 
@@ -1007,6 +1008,7 @@
   setInterval(listenToRemote, 250);
 
   function showMore() {
+    $("toast").classList.remove("show");    // it would cover the second row
     openSheet([
       { label: text("Phone remote"), run: toggleRemote },
       { label: text("Sing with your phone"), run: showPhoneMic },
@@ -1211,7 +1213,7 @@
   function removeSong(song) {
     toast("Removing " + song.title + "…");
     Api.ask("/remove", { hash: song.file_hash }).then(function (result) {
-      toast(result.message + ". More has Removed songs, to put it back");
+      toast(result.message + ". Undo: More, Removed songs");
       return refresh();
     }).catch(function (error) { toast(error.message); });
   }

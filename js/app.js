@@ -5,7 +5,7 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://...", "phones": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 60, PARTY_SECONDS = 30, REPORT_SECONDS = 20, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 180000, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 45, PARTY_SECONDS = 30, REPORT_SECONDS = 20, EVENING_MS = 10 * 3600 * 1000, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
@@ -15,7 +15,7 @@
   var sheet = null, choice = 0;   // the open row of choices, and the focused one
   var names = {};         // who sings what is in the queue
   var naming = {};        // what to do with the typed name of a new singer
-  var asked = { wait: function () {} };   // the question who sang
+  var asked = null;       // the question who sang
   var onOk = null;        // after a song: what OK does when there is no row of choices
   var menu = -1;          // the focused button above the songs, or -1 when a song has the focus
 
@@ -41,8 +41,7 @@
     document.body.classList.remove("idle");
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function check() {
-      // Not on the score either: people talk and laugh after a song.
-      if (Player.playing() || Player.finished()) idleTimer = setTimeout(check, IDLE_MS); else idle();
+      if (Player.playing()) idleTimer = setTimeout(check, IDLE_MS); else idle();
     }, IDLE_MS);
     return was;
   }
@@ -261,11 +260,10 @@
     $("singer").hidden = false;
     $("singer-name").value = "";
     focusField("singer-name");
-    if (Player.finished()) asked.wait();
   }
 
   // The TV's keyboard gives no key presses, only text.
-  $("singer-name").addEventListener("input", function () { if (Player.finished()) asked.wait(); });
+  $("singer-name").addEventListener("input", awake);
 
   // The best of everybody who sang in the last hours.
   function evening() {
@@ -385,10 +383,12 @@
     $("focused-artist").textContent = item.queue ? "First: " + (singerOf(queue[0]) && singerOf(queue[0]) + " with ") + queue[0].song.title + " · " + queue[0].song.artist : item.song.artist + (scores && "  ★ " + scores);
   }
 
-  // Asks who sang, one singer after the other. Without an answer the evening goes on and nothing is saved.
+  // Asks who sang, one singer after the other, and waits for the answer: people talk and laugh first. The screen may go
+  // dark meanwhile; a button brings the question back.
   function askSingers(results, song, done) {
     var result = results[0], again = askSingers.bind(null, results, song, done);
-    if (!result) { asked = { wait: function () {} }; return done(); }
+    clearInterval(nextTimer);
+    if (!result) { asked = null; return done(); }
     function next() { closeSheet(); $("singer").hidden = true; askSingers(results.slice(1), song, done); }
     function save(name) {
       Range.add(name, result.heard);
@@ -401,18 +401,16 @@
       });
     }
     var mine = asked = {};
-    asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, ASK_MS); };
-    asked.save = function (name) {
+    mine.save = function (name) {
       Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); result.name = ""; again(); });
     };
     showReport([result]);
     $("status").textContent = (results.length > 1 || result.taken ? result.color + ": " : "Score: ") + Math.round(result.score / 10) + "\n" + (result.name || "Who sang?");
-    asked.wait();
-    if (result.name) return asked.save(result.name);
+    if (result.name) return mine.save(result.name);
     openSheet(allSingers().filter(function (name) { return (result.taken || []).indexOf(name) < 0; }).map(function (name) {
-      return { label: text(name), run: function () { asked.save(name); } };
+      return { label: text(name), run: function () { mine.save(name); } };
     }).concat([
-      { label: text("New singer"), run: function () { typeName(asked.save, again); } },
+      { label: text("New singer"), run: function () { typeName(mine.save, again); } },
       { label: text("Do not save"), run: next }
     ]));
   }
@@ -678,6 +676,7 @@
     if (results.length === 1 && !results[0].name) results[0].name = onStage;
     var began = Date.now(), all = results.slice(), after = function () { showResult(results.length ? best(song.file_hash) : ""); };
     onOk = null;
+    awake();
     $("player").classList.add("after");
     $("lane").getContext("2d").clearRect(0, 0, 1740, 250);
     askSingers(results, song, function () {
@@ -692,12 +691,14 @@
 
   function closeAfter() { $("report").hidden = $("upnext").hidden = true; onOk = null; }
 
-  // Counts down; OK does not wait for it.
+  // Counts down; OK does not wait for it. On a dark screen it stands still, so nothing is missed. It must be shorter than
+  // IDLE_MS, or the next song would never start by itself.
   function wait(left, tick, done) {
     onOk = function () { clearInterval(nextTimer); done(); };
     clearInterval(nextTimer);
+    awake();
     tick(left);
-    nextTimer = setInterval(function () { if (--left <= 0) onOk(); else tick(left); }, 1000);
+    nextTimer = setInterval(function () { if (document.body.classList.contains("idle")) return; if (--left <= 0) onOk(); else tick(left); }, 1000);
   }
 
   function element(kind, parent, words, name) {
@@ -1129,7 +1130,6 @@
     if (code === KEY.LEFT && choice) focusSheet(choice - 1);
     if (code === KEY.RIGHT && choice < sheet.length - 1) focusSheet(choice + 1);
     if (code === KEY.OK && !event.repeat) runSheet();
-    if (Player.finished()) asked.wait();
     if (code === KEY.PLAY && !$("upnext").hidden) return playNext();
     if (code === KEY.PLAY && screen === "player" && !Player.finished()) { closeSheet(); Player.resume(); }
     if (screen === "library" && (code === KEY.UP || code === KEY.DOWN)) closeSheet();
@@ -1359,8 +1359,7 @@
     // The text fields: OK sends their form, unless it is still held from the button before.
     if (finding() || !$("singer").hidden) {
       if (code === KEY.OK && event.repeat) event.preventDefault();
-      if (!$("singer").hidden) { if (Player.finished()) asked.wait(); }
-      else if (code === KEY.DOWN) { event.preventDefault(); closeFind(); setFocus(focus); }
+      if ($("singer").hidden && code === KEY.DOWN) { event.preventDefault(); closeFind(); setFocus(focus); }
       return;
     }
     if (code === KEY.BLUE) { if (!event.repeat) toggleRemote(); return; }
@@ -1393,7 +1392,7 @@
   setInterval(refresh, 30000);
   setInterval(function () { if (Object.keys(preparing).length || unfinished.length) refresh(); }, 5000);
   setInterval(shift, SHIFT_MS);
-  document.addEventListener("mousemove", function () { awake(); if (Player.finished() && sheet) asked.wait(); });
+  document.addEventListener("mousemove", awake);
   awake();
 
   show("connect");

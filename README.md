@@ -86,7 +86,7 @@ it. The names are kept on the TV, so Nightingale's phone page does not show them
 requested by somebody gets that name by itself.
 
 Between two songs the app shows who is next. When it knows that singer's voice, it offers the [key](#key) that suits it.
-OK starts right away; otherwise the song starts after a minute.
+OK starts right away; otherwise the song starts after 45 seconds.
 
 When two or more people sang in the last ten hours, their best scores show between the
 songs. **More**, **Top singers** shows them any time.
@@ -247,8 +247,8 @@ the lyrics, is left out too.
 
 After the song the app asks who sang. Singers and scores are Nightingale's own
 profiles, so they also show on its web page, and singers are deleted there. The three
-best singers of a song show next to its artist. Without an answer in 3 minutes
-nothing is saved.
+best singers of a song show next to its artist. The app waits until somebody
+chooses, also when the screen went dark meanwhile: a button brings the question back.
 
 **Singers: 1** changes to 2, 3 and 4 with OK, before a song or in the pause screen, and stays
 that way. Everybody needs a microphone: a phone, the remote, a USB microphone each, or one box

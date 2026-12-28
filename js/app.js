@@ -52,6 +52,12 @@
     document.body.style.setProperty("--y", Math.round(12 * Math.sin(angle)) + "px");
   }
 
+  // Somebody is typing: the pointer on its way over the songs must not take the keyboard away. Only a click or OK does.
+  var keyboard = true;    // false once the TV put its keyboard away while the field still has the focus
+  document.addEventListener("keyboardStateChange", function (event) { keyboard = !event.detail || event.detail.visibility !== false; });
+  document.addEventListener("focusin", function () { keyboard = true; });
+  function typing() { return keyboard && document.activeElement.tagName === "INPUT"; }
+
   function toast(text) {
     $("toast").textContent = text;
     $("toast").classList.add("show");
@@ -454,8 +460,8 @@
           card.appendChild(note);
         }
       }
-      card.addEventListener("mousemove", function () { if (focus !== index) setFocus(index, true); });
-      card.addEventListener("click", function () { setFocus(index, true); songSheet(); });
+      card.addEventListener("mousemove", function () { if (focus !== index && !typing()) setFocus(index, true); });
+      card.addEventListener("click", function () { closeFind(); setFocus(index, true); songSheet(); });
       $("grid").appendChild(card);
       item.card = card;
       return item;
@@ -730,7 +736,8 @@
     loadWishes("");
   }
 
-  function setRow(index) {
+  // still: the list changed, not the choice, so the keyboard stays as it is.
+  function setRow(index, still) {
     var from = first;
     row = index;
     if (row >= 0) first = Math.max(row - ROWS + 1, Math.min(row, first));
@@ -738,6 +745,7 @@
     Array.prototype.forEach.call($("rows").children, function (element, i) { element.classList.toggle("focus", first + i === row); });
     $("place").textContent = rows.length > ROWS ? (row >= 0 ? row + 1 + " of " : "") + rows.length : "";
     $("titles").classList.toggle("focus", index === TITLES);
+    if (still) return;
     if (index === FIELD) $("wanted").focus(); else $("wanted").blur();
   }
 
@@ -748,7 +756,7 @@
     found = areFound;
     rows = list;
     drawRows();
-    setRow(stay >= 0 ? stay : row >= 0 ? FIELD : row);
+    setRow(stay >= 0 ? stay : row >= 0 ? FIELD : row, true);
   }
 
   // Only the rows that fit are there. Going further replaces them, which stays fast with any number of songs.
@@ -764,7 +772,7 @@
       name.appendChild(artist);
       element.appendChild(name);
       element.appendChild(state);
-      element.addEventListener("mousemove", function () { if (row !== index) setRow(index); });
+      element.addEventListener("mousemove", function () { if (row !== index && !typing()) setRow(index); });
       element.addEventListener("click", function () { setRow(index); runRow(); });
       $("rows").appendChild(element);
     });
@@ -815,7 +823,8 @@
   function requestKeys(code, event) {
     if (code === KEY.OK) {
       if (event.repeat) return event.preventDefault();
-      if (row === FIELD) return;         // the search field sends its form
+      // The search field sends its form. Without the keyboard, OK brings it back.
+      if (row === FIELD) { if (document.activeElement !== $("wanted")) { event.preventDefault(); $("wanted").focus(); } return; }
       event.preventDefault();
       if (row === TITLES) toggleTitles(); else runRow();
     }
@@ -828,11 +837,11 @@
   }
 
   $("rows").addEventListener("wheel", function (event) {
-    if (rows.length) setRow(Math.max(0, Math.min(rows.length - 1, Math.max(row, 0) + (event.deltaY > 0 ? 1 : -1))));
+    if (rows.length && !typing()) setRow(Math.max(0, Math.min(rows.length - 1, Math.max(row, 0) + (event.deltaY > 0 ? 1 : -1))));
   });
   $("titles").addEventListener("click", function () { setRow(TITLES); toggleTitles(); });
   $("wanted").addEventListener("focus", function () { if (row !== FIELD) setRow(FIELD); });
-  $("search").addEventListener("submit", function (event) { event.preventDefault(); searchSongs(); });
+  $("search").addEventListener("submit", function (event) { event.preventDefault(); $("wanted").blur(); searchSongs(); });
   setInterval(function () { if (screen === "request" && !found) loadWishes(); }, 10000);
 
   // ---- Phone remote

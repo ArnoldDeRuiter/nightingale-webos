@@ -81,6 +81,8 @@ every change. Changes to `appinfo.json` only count after a real install.
   `will-change: transform`.
 - Removing a song: `/api/wishes/remove` of KaraokeDock moves the file and asks Nightingale to scan, which then forgets the
   song. Nightingale has no command for it, and sees its songs folder read-only.
+- While somebody types (`typing()` in `js/app.js`), moving the pointer over songs changes nothing, or the TV's keyboard would
+  close. A click or OK does. `keyboardStateChange` tells when the TV put its keyboard away by itself.
 - OLED: nothing may stay still for long. The screens shift every 30 seconds
   (`shift`), the player's title and bar hide after 5 seconds, and everything fades
   after a minute without a button press unless a song plays (`awake`).

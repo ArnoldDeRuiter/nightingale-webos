@@ -23,7 +23,7 @@ Nightingale. Use at your own risk.
 - Covers for songs that have none in their file
 - Backgrounds that follow the music: lights, equalizer, waves, stars, rings or black
 - [Video](#video) as background, and the picture of songs that are video files
-- Keeps the TV's screen saver away while a song plays, not while it is paused
+- Keeps the TV's screen saver away while a song plays and for two minutes after it
 - Kind to OLED: titles and bars fade away, and nothing stays in one place
 - The original singer off, or on, as loud as you like from your phone
 - Prepare songs that are not ready yet, and request new ones (needs [KaraokeDock](#requesting-songs))
@@ -218,7 +218,12 @@ For a song that is a video file, its own picture is the background, until you ch
 not used: you hear Nightingale's version without the singer. After a jump the picture can stand still for some seconds,
 until the sound arrives there.
 
-Not every TV plays every clip. One that does not play is skipped, and so is one that is not widescreen.
+Not every TV plays every clip. One that does not play is skipped, and so is one that is not widescreen. When nothing is
+left of a subject, countryside is shown.
+
+You can use your own clips: put them in the folder `videos/<subject>/` of Nightingale's data folder, as `.mp4`. H.264, 8 bits,
+1920×1080 and `-movflags +faststart` (ffmpeg) works. A TV stands still for a moment when a clip starts again, so one long
+film looks better than a short clip.
 
 ## Practising
 

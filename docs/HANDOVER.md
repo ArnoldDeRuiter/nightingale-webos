@@ -1,6 +1,6 @@
 # Handover: working on this app in a new session
 
-How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.11.2, 2026-12-28.
+How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.11.3, 2026-12-28.
 
 Read first: `AGENTS.md` here (which file does what, and measured facts per part). This repo is public. Addresses, keys and
 server setup are in the private repos next to it:
@@ -160,6 +160,7 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 | --- | --- |
 | A test changed the key of a real song | Only `Api.command` was blocked. Block `window.fetch`, as `test/page.py` does |
 | Bars and lyrics came before the voice (first real song) | The notes were right, within 0.1 s after the voice in 10 songs. The TV's sound is later than the clock |
+| The screen saver came during a song | The TV keeps the client name of an app that is gone, and never asks a second one with it. Also: with a video background it stays away by itself, so test without one |
 | Text fields closed at once when opened with OK | The same press also sent the empty field. `focusField` waits until OK is let go. In a test, send Enter with text before the release |
 | The name field closed while typing | A 30 second timer did not see the TV's keyboard |
 | Deezer's `artist:"name"` search gives nothing or junk | It stopped working. KaraokeDock asks for the artist, then for the top songs |
@@ -188,8 +189,10 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 - The first jump of a song's video takes up to 8 seconds to settle. Making videos with a keyframe every second on the server would
   shorten it.
 - Our server has one clip per subject and never gets more: our own Nightingale image has no Pixabay key (`PIXABAY_API_KEY`).
-  Its nature clip is portrait, so countryside is shown instead (`SPARE` in `js/film.js`). Its space clip is a creek, in
-  fragments, and its city clip has 10 bits. Own clips in `/data/videos/<subject>/` would solve all of that.
+  Its first clips were bad (nature portrait, space a creek in fragments, city 10 bits), so since 2026-12-28 it has one own
+  film of about ten minutes per subject: `../unraid-playbook/docs/karaoke-backgrounds.md`.
+- `SPARE` in `js/film.js`: countryside is shown when a subject has nothing that fits the TV.
+- Even a good clip stands still for 0.4 s when it starts again on the TV. Only a film longer than the song hides that.
 - Nightingale downloads portrait clips too, and they count towards its six. Only Nightingale can change that.
 - Notes of instruments during the words are still shown.
 

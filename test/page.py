@@ -65,6 +65,11 @@ class Page:
             time.sleep(.1)
         raise TimeoutError(code)
 
+    def key(self, code, wait=.35):
+        for kind in ("rawKeyDown", "keyUp"):
+            self.command("Input.dispatchKeyEvent", type=kind, windowsVirtualKeyCode=code)
+        time.sleep(wait)
+
     def song(self, name):
         """Opens the row of choices of a song, found by a part of its title."""
         self.run("(function(){var c=[...document.querySelectorAll('.card')].find(c=>c.textContent.toLowerCase().includes(%s));"
@@ -104,11 +109,6 @@ class Chrome(Page):
         except BaseException:
             self.close()
             raise
-
-    def key(self, code, wait=.35):
-        for kind in ("rawKeyDown", "keyUp"):
-            self.command("Input.dispatchKeyEvent", type=kind, windowsVirtualKeyCode=code)
-        time.sleep(wait)
 
     def picture(self, file):
         with open(file, "wb") as out:

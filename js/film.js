@@ -7,6 +7,8 @@ var Film = (function () {
   var WIDE = [1.6, 1.95];                // a TV shows bars next to a clip that is not about 16:9
   var SUBJECTS = ["nature", "underwater", "space", "city", "countryside"];
   var SPARE = "countryside";             // shown when the server has nothing usable of a subject
+  var FROZEN_MS = 1500;
+  var place = 0, movedAt = 0, nudged = false;   // of a clip, to see that it stands still
   var kind = "", own = false, spare = false, list = [], shown = false, timer = null, turn = 0;
   var lead = 0, sought = 0, aimed = 0, settling = false, tries = 0, before = 0;
   var changed = function () {}, failed = function () {};
@@ -15,6 +17,7 @@ var Film = (function () {
 
   function open(path) {
     set(false);
+    movedAt = Date.now();
     video.loop = !own && list.length < 2;
     video.src = Api.file(path);
     video.load();
@@ -102,6 +105,22 @@ var Film = (function () {
     if (!on && !video.paused) video.pause();
   }
 
+  // An LG TV sees only the first part of an MP4 in fragments, and stands still after it: no "ended", and no loop.
+  function keepMoving() {
+    var time = Date.now();
+    if (video.paused || video.currentTime !== place) {
+      if (!video.paused && video.currentTime > place) nudged = false;
+      place = video.currentTime;
+      movedAt = time;
+    } else if (time - movedAt > FROZEN_MS) {
+      movedAt = time;
+      if (list.length > 1) { list.push(list.shift()); return open(list[0]); }
+      if (nudged) { nudged = false; return open(list[0]); }
+      nudged = true;                     // back to the start; when that does not help, load it again
+      video.currentTime = 0;
+    }
+  }
+
   function jump(to, time) {
     aimed = Math.max(0, Math.min(to, video.duration - 0.2));
     sought = time;
@@ -115,7 +134,7 @@ var Film = (function () {
   // waits there until the sound arrives.
   function tick(now, playing, rate) {
     if (!shown) return;
-    if (!own) return run(!document.body.classList.contains("idle"));
+    if (!own) { run(!document.body.classList.contains("idle")); return keepMoving(); }
     var jumped = Math.abs(now - before) > 1, time = Date.now(), off = video.currentTime - now;
     before = now;
     if (now >= video.duration - 0.3) return run(false);

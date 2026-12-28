@@ -187,7 +187,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 - The first jump of a song's video takes up to 8 seconds to settle. Making videos with a keyframe every second on the server would
   shorten it.
 - Our server has one clip per subject and never gets more: our own Nightingale image has no Pixabay key (`PIXABAY_API_KEY`).
-  Its nature clip is portrait, so countryside is shown instead (`SPARE` in `js/film.js`).
+  Its nature clip is portrait, so countryside is shown instead (`SPARE` in `js/film.js`). Its space clip is a creek, in
+  fragments, and its city clip has 10 bits. Own clips in `/data/videos/<subject>/` would solve all of that.
 - Nightingale downloads portrait clips too, and they count towards its six. Only Nightingale can change that.
 - Notes of instruments during the words are still shown.
 

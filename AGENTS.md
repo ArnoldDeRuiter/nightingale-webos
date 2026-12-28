@@ -89,6 +89,8 @@ every change. Changes to `appinfo.json` only count after a real install.
   `ls-monitor -s com.webos.service.tvpower`, key `requestScreenSaver_power2`.
 - `Player.heardNow` is what the speakers play, `position()` is the clock, 130 ms ahead on the TV (`pactl list sink-inputs`
   shows the TV's part). Draw with the first, count microphones from the second.
+- Of an MP4 in fragments the TV plays only the first part and then stands still without `ended`; `keepMoving` in `js/film.js`
+  starts it again. Clips that work: one piece (`-movflags +faststart`), H.264, 8 bits, 16:9.
 - The TV's keyboard takes the lower 440 pixels and gives `input` events, not key presses.
 - While somebody types (`typing()` in `js/app.js`), moving the pointer over songs changes nothing, or the TV's keyboard would
   close. A click or OK does. `keyboardStateChange` tells when the TV put its keyboard away by itself.

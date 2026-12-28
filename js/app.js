@@ -667,7 +667,7 @@
     refresh();
   }
 
-  Player.hooks.started = function () { closeSheet(); awake(); ScreenSaver.register(); };
+  Player.hooks.started = function () { closeSheet(); awake(); };
   Player.hooks.failed = toast;
   Player.hooks.hasNext = function () { return queue.length > 0; };
   Player.hooks.ended = function () {

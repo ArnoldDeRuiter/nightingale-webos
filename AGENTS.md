@@ -84,9 +84,9 @@ every change. Changes to `appinfo.json` only count after a real install.
 - Cover colours are read one at a time while nobody moves (`readColors`), and kept in `localStorage` as `cover-colors`:
   reading them under the highlight lost about 20 frames in the first round after a start. Now 0 to 2 (TV, three starts).
 - The request screen reloads its list every 10 seconds, but not during a search: that threw the answer away (until 0.11.0).
-- Keep every `PalmServiceBridge` with a subscription in a variable that code still uses. Otherwise the browser throws it away,
-  and the subscription with it: that is how the screen saver came during songs until 0.11.1. See who is registered:
-  `ls-monitor -s com.webos.service.tvpower`, key `requestScreenSaver_power2`.
+- Screen saver: `registerScreenSaverRequest` needs a client name nobody used before. The TV keeps names of apps that are
+  gone, answers "already registered" and then never asks. That is how the screen saver came during songs until 0.11.2.
+  Test: `turnOnScreenSaver` during a song, and look at `getPowerState`; `Active` alone is no proof, log the request too.
 - `Player.heardNow` is what the speakers play, `position()` is the clock, 130 ms ahead on the TV (`pactl list sink-inputs`
   shows the TV's part). Draw with the first, count microphones from the second.
 - Of an MP4 in fragments the TV plays only the first part and then stands still without `ended`; `keepMoving` in `js/film.js`

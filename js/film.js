@@ -7,8 +7,8 @@ var Film = (function () {
   var WIDE = [1.6, 1.95];                // a TV shows bars next to a clip that is not about 16:9
   var SUBJECTS = ["nature", "underwater", "space", "city", "countryside"];
   var SPARE = "countryside";             // shown when the server has nothing usable of a subject
-  var FROZEN_MS = 1500;
-  var place = 0, movedAt = 0, nudged = false;   // of a clip, to see that it stands still
+  var FROZEN_MS = 1500, BEGIN_MS = 15000;   // a big clip needs seconds before its first move
+  var place = 0, movedAt = 0;   // of a clip, to see that it stands still
   var kind = "", own = false, spare = false, list = [], shown = false, timer = null, turn = 0;
   var lead = 0, sought = 0, aimed = 0, settling = false, tries = 0, before = 0;
   var changed = function () {}, failed = function () {};
@@ -18,6 +18,7 @@ var Film = (function () {
   function open(path) {
     set(false);
     movedAt = Date.now();
+    place = 0;
     video.loop = !own && list.length < 2;
     video.src = Api.file(path);
     video.load();
@@ -109,15 +110,11 @@ var Film = (function () {
   function keepMoving() {
     var time = Date.now();
     if (video.paused || video.currentTime !== place) {
-      if (!video.paused && video.currentTime > place) nudged = false;
       place = video.currentTime;
       movedAt = time;
-    } else if (time - movedAt > FROZEN_MS) {
-      movedAt = time;
-      if (list.length > 1) { list.push(list.shift()); return open(list[0]); }
-      if (nudged) { nudged = false; return open(list[0]); }
-      nudged = true;                     // back to the start; when that does not help, load it again
-      video.currentTime = 0;
+    } else if (time - movedAt > (place ? FROZEN_MS : BEGIN_MS)) {
+      list.push(list.shift());
+      open(list[0]);                     // going back to 0 does nothing there, only loading it again helps
     }
   }
 

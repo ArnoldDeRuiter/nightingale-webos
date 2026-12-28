@@ -11,7 +11,7 @@ server setup are in the private repos next to it:
 | The TV: getting in, what may be changed, lost SSH access | `../slopbro/TV-HANDOVER.md`, `../lgtv/AGENTS.md` |
 | Nightingale, phone-mic and KaraokeDock on the server | `../unraid-playbook/docs/karaoke.md`, `karaoke-requests-and-public-access.md` |
 | Backup of the Android signing key | `../unraid-playbook/docs/android-signing-key.md` |
-| What users see | `README.md`, `docs/phone-microphone.md` |
+| What users see | `README.md`, `docs/phone-microphone.md`, `docs/video-backgrounds.md` |
 
 ## The parts
 

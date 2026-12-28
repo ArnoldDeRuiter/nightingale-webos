@@ -221,9 +221,7 @@ until the sound arrives there.
 Not every TV plays every clip. One that does not play is skipped, and so is one that is not widescreen. When nothing is
 left of a subject, countryside is shown.
 
-You can use your own clips: put them in the folder `videos/<subject>/` of Nightingale's data folder, as `.mp4`. H.264, 8 bits,
-1920×1080 and `-movflags +faststart` (ffmpeg) works. A TV stands still for a moment when a clip starts again, so one long
-film looks better than a short clip.
+You can use your own clips, or make one long film from a few of them: see [Your own video backgrounds](docs/video-backgrounds.md).
 
 ## Practising
 

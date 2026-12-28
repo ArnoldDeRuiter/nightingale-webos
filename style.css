@@ -90,7 +90,8 @@ footer b { margin-right: 10px; color: #fff; }
 #player.many header { width: 1160px; }
 #player.many header h2, #player.many header p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Above the TV's keyboard, which takes the lower 440 pixels. */
-#singer { position: absolute; left: 570px; top: 380px; z-index: 5; border-radius: 14px; box-shadow: 0 0 0 40px #141226; }
+#singer { position: absolute; left: 570px; top: 380px; z-index: 5; border-radius: 14px; box-shadow: 0 0 0 40px #141226; transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform 4s; }
+.idle #singer { opacity: 0; }
 #lane { position: absolute; left: 90px; top: 170px; }
 #lyrics { position: absolute; left: 90px; top: 440px; width: 1740px; height: 420px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 #status:not(:empty) ~ #lyrics { visibility: hidden; }
@@ -152,7 +153,7 @@ footer b { margin-right: 10px; color: #fff; }
 #party-rows span:nth-child(1) { width: 430px; font-weight: bold; }
 #party-rows span:nth-child(2) { width: 100px; color: #ffd166; }
 #party-rows span:nth-child(3) { flex: 1; color: #d8d4ec; }
-#remote { position: absolute; left: 560px; top: 130px; width: 800px; height: 820px; padding: 48px; border-radius: 28px; background: #211d3a; text-align: center; font-size: 32px; line-height: 44px; }
+#remote { position: absolute; left: 560px; top: 130px; width: 800px; height: 820px; padding: 48px; border-radius: 28px; background: #211d3a; text-align: center; font-size: 32px; line-height: 44px; transform: translate(var(--x, 0px), var(--y, 0px)); transition: transform 4s; }
 #remote h2 { font-size: 48px; margin-bottom: 32px; }
 #qr { width: 460px; height: 460px; border-radius: 16px; margin-bottom: 32px; }
 #toast { position: absolute; left: 50%; bottom: 130px; padding: 22px 40px; border-radius: 16px; background: #fff; color: #1c1830; font-size: 34px; opacity: 0; transform: translateX(-50%); transition: opacity .2s; }

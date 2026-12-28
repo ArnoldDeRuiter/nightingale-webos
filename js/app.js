@@ -58,6 +58,26 @@
   document.addEventListener("focusin", function () { keyboard = true; });
   function typing() { return keyboard && document.activeElement.tagName === "INPUT"; }
 
+  // A field that opens with OK gets the keyboard when OK is let go. Otherwise the same press also sends the empty field.
+  var RELEASE_MS = 800, held = false, waiting = null, waitTimer = null;
+  function takeKeyboard() {
+    var id = waiting;
+    clearTimeout(waitTimer);
+    waiting = null;
+    if (id && $(id).offsetWidth) $(id).focus();
+  }
+  function focusField(id) {
+    waiting = id;
+    clearTimeout(waitTimer);
+    if (held) waitTimer = setTimeout(takeKeyboard, RELEASE_MS); else takeKeyboard();
+  }
+  document.addEventListener("keydown", function (event) { if (event.keyCode === KEY.OK) held = true; }, true);
+  document.addEventListener("keyup", function (event) {
+    if (event.keyCode !== KEY.OK) return;
+    held = false;
+    if (waiting) setTimeout(takeKeyboard, 0);
+  }, true);
+
   function toast(text) {
     $("toast").textContent = text;
     $("toast").classList.add("show");
@@ -239,7 +259,7 @@
     naming = { done: done, cancel: cancel };
     $("singer").hidden = false;
     $("singer-name").value = "";
-    $("singer-name").focus();
+    focusField("singer-name");
     if (Player.finished()) asked.wait();
   }
 
@@ -336,7 +356,7 @@
   function showFind() {
     $("find-form").hidden = false;
     $("find").value = filter;
-    $("find").focus();
+    focusField("find");
   }
 
   function closeFind() { $("find").blur(); $("find-form").hidden = true; }
@@ -836,7 +856,7 @@
     $("place").textContent = rows.length > ROWS ? (row >= 0 ? row + 1 + " of " : "") + rows.length : "";
     $("titles").classList.toggle("focus", index === TITLES);
     if (still) return;
-    if (index === FIELD && kind !== "removed") $("wanted").focus(); else $("wanted").blur();
+    if (index === FIELD && kind !== "removed") focusField("wanted"); else { waiting = null; $("wanted").blur(); }
   }
 
   function setRows(list, newKind) {
@@ -918,7 +938,7 @@
     if (code === KEY.OK) {
       if (event.repeat) return event.preventDefault();
       // The search field sends its form. Without the keyboard, OK brings it back.
-      if (row === FIELD) { if (document.activeElement !== $("wanted")) { event.preventDefault(); $("wanted").focus(); } return; }
+      if (row === FIELD) { if (document.activeElement !== $("wanted")) { event.preventDefault(); focusField("wanted"); } return; }
       event.preventDefault();
       if (row === TITLES) toggleTitles(); else runRow();
     }

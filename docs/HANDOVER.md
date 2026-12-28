@@ -1,6 +1,6 @@
 # Handover: working on this app in a new session
 
-How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.11.1, 2026-12-28.
+How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.11.2, 2026-12-28.
 
 Read first: `AGENTS.md` here (which file does what, and measured facts per part). This repo is public. Addresses, keys and
 server setup are in the private repos next to it:
@@ -160,7 +160,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 | --- | --- |
 | A test changed the key of a real song | Only `Api.command` was blocked. Block `window.fetch`, as `test/page.py` does |
 | Bars and lyrics came before the voice (first real song) | The notes were right, within 0.1 s after the voice in 10 songs. The TV's sound is later than the clock |
-| The name field after a song closed itself | An empty OK sent it, and a 30 second timer did not see the TV's keyboard |
+| Text fields closed at once when opened with OK | The same press also sent the empty field. `focusField` waits until OK is let go. In a test, send Enter with text before the release |
+| The name field closed while typing | A 30 second timer did not see the TV's keyboard |
 | Deezer's `artist:"name"` search gives nothing or junk | It stopped working. KaraokeDock asks for the artist, then for the top songs |
 | The highlight lost frames | Repainting something large at the same moment. Measure with `requestAnimationFrame` on the TV |
 | A song's video ran behind on the TV | Small speed corrections. See the video lines in `AGENTS.md` |

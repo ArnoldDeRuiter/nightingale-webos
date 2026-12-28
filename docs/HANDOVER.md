@@ -47,7 +47,10 @@ server setup are in the private repos next to it:
 | The remote's microphone through a helper as root | Apps cannot open it. The helper ends itself when the app stops asking |
 | Notes without words are left out (0.8.0) | Instruments leak into the singer's track, up to 21% of the note time |
 | Lines are divided by us when taking turns | The lyrics do not say who sings what |
-| Video streams from the server | Nothing is stored on the TV. At most six clips for each of the five subjects on the server |
+| Video streams from the server | Nothing is stored on the TV. Our server has one long film for each of the five subjects |
+| Lyrics and notes are drawn 130 ms late, microphones are counted without that | The TV's sound comes later than the clock. 130 ms is partly an estimate, so the pause menu can change it |
+| The screen saver stays away until two minutes after a song | Nobody touches the remote during a song, so it would cover the score at once |
+| Requests go through KaraokeDock, not straight to Lidarr | Lidarr only knows whole albums. KaraokeDock finds one song, copies it to Nightingale, times the lyrics and queues it |
 | A video waits for the sound, never the other way | The TV restarts a video after every jump or change of speed |
 | Requests may add music, never replace files | Captain's own music comes first |
 | Removing a song keeps its file for 30 days | One wrong press on a remote must not lose anything |
@@ -127,6 +130,11 @@ print(tv.errors)
 - Pretend phones: post `{"id":"t1","name":"Anna","colours":4,"note":60}` to `/sing` of phone-mic, at least every
   0.4 seconds to be seen as singing. A phone is gone after 5 seconds.
 - Node on the TV is version 16: in a helper use `response.on("close")`, not `request.on("close")`.
+- Screen saver: `luna://com.webos.service.tvpower/power/turnOnScreenSaver` during a song without a video background, then
+  `getPowerState`. It must stay `Active`, and the app must have been asked. `Screen Off` means that somebody switched the
+  screen off: the test says nothing then.
+- Leave a song with Back once. A second Back in the song list opens the TV's question to close the app.
+- Tell Captain before a test that forces something on the TV. The screen saver of a test looked like a new fault.
 - Afterwards: back to the song list, settings as they were (`localStorage`: `background`, `singers`), tunnels closed, files
   in `/tmp` removed.
 
@@ -163,6 +171,9 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 | The screen saver came during a song | The TV keeps the client name of an app that is gone, and never asks a second one with it. Also: with a video background it stays away by itself, so test without one |
 | Text fields closed at once when opened with OK | The same press also sent the empty field. `focusField` waits until OK is let go. In a test, send Enter with text before the release |
 | The name field closed while typing | A 30 second timer did not see the TV's keyboard |
+| A background video stood still halfway or never began | The TV stops in an MP4 in fragments, and going back to 0 does nothing: load it again. A big clip needs seconds to begin, so wait 15 seconds before that |
+| A film was 80 seconds too short | Two runs of the same script wrote to the same files. Check the length of a film, not only that it exists |
+| 0.11.2 went out with two fixes that did not work on the TV | They had only been tried in Chrome. Copy the files to the TV and test there before a release |
 | Deezer's `artist:"name"` search gives nothing or junk | It stopped working. KaraokeDock asks for the artist, then for the top songs |
 | The highlight lost frames | Repainting something large at the same moment. Measure with `requestAnimationFrame` on the TV |
 | A song's video ran behind on the TV | Small speed corrections. See the video lines in `AGENTS.md` |
@@ -177,6 +188,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 ## Not tried yet
 
 - A real video file as a song. There are none in the library; a test clip stood in for one.
+- The lyrics timing of 130 ms, by ear, with somebody singing.
+- The date trick in `docs/video-backgrounds.md` against Nightingale deleting clips. It was only read in the code.
 - Three or four people really singing, and a USB microphone in the TV.
 - The Android app of 0.9.0 on a phone. It was only built.
 - One whole song sung properly with the remote.

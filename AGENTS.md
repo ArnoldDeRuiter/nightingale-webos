@@ -3,6 +3,9 @@
 Read `~/git/personal/slopbro/TV-HANDOVER.md` first for the TV's IP/SSH
 access, CDP, and standing rules. This file covers what's specific to this repo.
 
+**`docs/HANDOVER.md`**: how the work goes, agreements, decisions, testing in Chrome and on the TV, releasing, and what is still open.
+Keep it up to date.
+
 ## What this is
 
 `type: web` Homebrew app (`nl.arnolderuiter.nightingale`): our own TV screens on
@@ -62,17 +65,8 @@ builds the ipk and `repo.json`.
 
 ## Testing
 
-In Chrome, start with `--disable-web-security` and its own `--user-data-dir`; the
-TV needs neither. On the TV:
-
-```sh
-scp index.html style.css appinfo.json tvtje:/media/developer/apps/usr/palm/applications/nl.arnolderuiter.nightingale/
-scp js/*.js tvtje:/media/developer/apps/usr/palm/applications/nl.arnolderuiter.nightingale/js/
-```
-
-Then close and reopen the app. Changes to `appinfo.json` only count after a real
-install: build the ipk and use `appInstallService/dev/install` (see
-`../cwa-client-webos/AGENTS.md`). CDP: `ssh -L 19998:localhost:9998 tvtje`.
+See `docs/HANDOVER.md`: `test/page.py` drives the app in Chrome and on the TV, `test/example.py` is the check to run after
+every change. Changes to `appinfo.json` only count after a real install.
 
 ## Choices
 
@@ -120,17 +114,15 @@ install: build the ipk and use `appInstallService/dev/install` (see
   song at KaraokeDock (`wishers`). phone-mic forgets its names when it restarts.
 - Tests against a real server: block writing at `window.fetch`, not in `Api`. `Api.setKey` calls the server from inside
   `js/api.js`, so a replaced `Api.command` does not catch it (2026-12-27: a test changed the key of a song).
-- 0.6.0 was only tested in Chrome and the Android emulator with made-up voices (2026-12-27).
 - Test it with Chrome's `--use-file-for-fake-audio-capture=<wav>`. A made-up stream from a
   second AudioContext gives mostly silence.
 - Two singers were only tested in Chrome with made-up microphones (2026-12-27): two
   devices, and one device with two channels.
-- An installed app is a secure context on webOS, so `getUserMedia` works without
-  https. It answered `NotFoundError` on 2026-12-27, but the remote was not
-  connected over Bluetooth then, so its microphone is untested, like a USB one. `LATENCY` in `singer.js` is a guess until then.
+- An installed app is a secure context on webOS, so `getUserMedia` works without https. It answers `NotFoundError` as long
+  as no USB microphone is connected; none was tried yet, so `LATENCY` in `singer.js` is a guess. The remote goes through `js/remote.js`.
 
 ## Rules
 
 - **Central app list:** this app is in `../webos-apps` (one Homebrew Channel repository for all our webOS apps). It is updated by hand:
   after every release here, run `gh workflow run update.yml --repo ArnoldDeRuiter/webos-apps`. When this repo is renamed, removed or made private, update `apps.json` there by hand.
-- Never `git push` — Captain pushes himself (`push-personal`).
+- Push and release only after Captain said yes to that push or release.

@@ -1,3 +1,4 @@
 *.ipk
 *.apk
 phone-app/core-*.jar
+__pycache__/

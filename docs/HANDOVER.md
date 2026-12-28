@@ -198,6 +198,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 
 - A PIN for removing songs: now everybody on the network can.
 - Asking for a whole album or several songs at once from the search.
+- Requesting a song with its music video, which this app then shows behind the lyrics. Put aside by Captain; the plan is in
+  `../unraid-playbook/docs/karaoke-music-videos-plan.md`.
 - Real duets: who sings which line of the original. Large, because no source has it; put aside by Captain.
 - The first jump of a song's video takes up to 8 seconds to settle. Making videos with a keyframe every second on the server would
   shorten it.

@@ -50,7 +50,7 @@ server setup are in the private repos next to it:
 | Video streams from the server | Nothing is stored on the TV. Our server has one long film for each of the five subjects |
 | Lyrics and notes are drawn 130 ms late, microphones are counted without that | The TV's sound comes later than the clock. 130 ms is partly an estimate, so the pause menu can change it |
 | After a song the app waits until somebody says who sang. The screen may go dark; counting down then stands still | People talk and laugh first, and the panel needs its rest (Captain, 2026-12-28). It was 30 seconds, and then the score was lost |
-| The screen saver stays away until two minutes after a song | Nobody touches the remote during a song, so it would cover the score at once |
+| The screen saver stays away until two minutes after a song | Nobody touches the remote during a song, so it would cover the score at once. Captain tried it without the two minutes on 2026-12-28 and wanted them back. Our own dark screen comes after one minute and stops every countdown, so nothing is skipped by the time the screen saver may come |
 | Requests go through KaraokeDock, not straight to Lidarr | Lidarr only knows whole albums. KaraokeDock finds one song, copies it to Nightingale, times the lyrics and queues it |
 | A video waits for the sound, never the other way | The TV restarts a video after every jump or change of speed |
 | Requests may add music, never replace files | Captain's own music comes first |

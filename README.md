@@ -192,12 +192,13 @@ song stays that way until you change it back. To slow down only one line, use [P
 
 The backgrounds also have videos: nature, underwater, space, city and countryside. They come from
 [Pixabay](https://pixabay.com), through your Nightingale server, which keeps up to six of each and needs internet to
-fetch them. They are darkened, so the lyrics stay easy to read.
+fetch them. Nothing is stored on the TV. They are darkened, so the lyrics stay easy to read.
 
 For a song that is a video file, its own picture is the background, until you choose another one with Up. Its sound is
-not used: you hear Nightingale's version without the singer.
+not used: you hear Nightingale's version without the singer. After a jump the picture can stand still for some seconds,
+until the sound arrives there.
 
-Not every TV plays every clip. One that does not play is skipped.
+Not every TV plays every clip. One that does not play is skipped, and so is one that is not widescreen.
 
 ## Practising
 

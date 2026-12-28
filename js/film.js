@@ -3,10 +3,11 @@
 var Film = (function () {
   var video = document.getElementById("film");
   var WAIT_MS = 1200;                    // who is only looking through the backgrounds should not make the server fetch them all
-  var FAR = 0.3, NEAR = 0.06, REST_MS = 3000, SETTLE_MS = 1000;   // keeping a song's video in step, in seconds and ms
+  var FAR = 0.25, HOLD = 3, MOST = 12, TRIES = 5, SETTLE_MS = 1500, STUCK_MS = 6000;   // keeping a song's video in step, in seconds and ms
+  var WIDE = [1.6, 1.95];                // a TV shows bars next to a clip that is not about 16:9
   var SUBJECTS = ["nature", "underwater", "space", "city", "countryside"];
   var kind = "", own = false, list = [], shown = false, timer = null, turn = 0;
-  var lead = 0, sought = 0, measuring = false, before = 0;
+  var lead = 0, sought = 0, aimed = 0, settling = false, tries = 0, before = 0;
   var changed = function () {}, failed = function () {};
 
   function set(value) { if (value !== shown) { shown = value; changed(); } }
@@ -37,8 +38,9 @@ var Film = (function () {
     stop();
     kind = next;
     own = !subject;
-    lead = sought = before = 0;
-    measuring = false;
+    sought = before = tries = 0;
+    lead = 1;
+    settling = false;
     if (own) return open(path);
     var mine = turn;
     timer = setTimeout(function () {
@@ -59,7 +61,18 @@ var Film = (function () {
     if (first) open(list[0]);
   });
 
-  video.addEventListener("loadeddata", function () { if (kind) set(true); });
+  function skip() {
+    list.shift();
+    if (!own && list.length) return open(list[0]);
+    set(false);
+    failed(own);
+  }
+
+  video.addEventListener("loadeddata", function () {
+    var shape = video.videoWidth / video.videoHeight;
+    if (kind && !own && (shape < WIDE[0] || shape > WIDE[1])) return skip();
+    if (kind) set(true);
+  });
   video.addEventListener("ended", function () {
     if (!kind || own || !list.length) return;
     list.push(list.shift());
@@ -67,11 +80,7 @@ var Film = (function () {
   });
   // Not every TV plays every clip.
   video.addEventListener("error", function () {
-    if (!kind || !video.getAttribute("src")) return;
-    list.shift();
-    if (!own && list.length) return open(list[0]);
-    set(false);
-    failed(own);
+    if (kind && video.getAttribute("src")) skip();
   });
 
   function run(on) {
@@ -79,29 +88,50 @@ var Film = (function () {
     if (!on && !video.paused) video.pause();
   }
 
+  function jump(to, time) {
+    aimed = Math.max(0, Math.min(to, video.duration - 0.2));
+    sought = time;
+    settling = true;
+    video.currentTime = aimed;
+  }
+
   // Called for every frame of a song. now: the place in the original song, rate: how fast that goes.
+  // An LG TV stands still for a second after every jump and every change of speed, and then goes on from an earlier
+  // point, up to some seconds back. So the speed is never used to catch up: the picture jumps ahead of the sound, and
+  // waits there until the sound arrives.
   function tick(now, playing, rate) {
     if (!shown) return;
     if (!own) return run(!document.body.classList.contains("idle"));
-    var jumped = Math.abs(now - before) > 1, time = Date.now();
+    var jumped = Math.abs(now - before) > 1, time = Date.now(), off = video.currentTime - now;
     before = now;
-    if (now >= video.duration - 0.1) return run(false);
-    run(playing);
-    if (video.seeking) return;
-    var off = video.currentTime - now;
-    // A TV needs a moment to jump, so the next jump aims that much further.
-    if (measuring && time - sought > SETTLE_MS) {
-      measuring = false;
-      if (playing) lead = Math.max(0, Math.min(2, lead - off));
-    }
-    if (Math.abs(off) > FAR && (jumped || time - sought > REST_MS)) {
+    if (now >= video.duration - 0.3) return run(false);
+    if (Math.abs(video.playbackRate - rate) > 0.001) {
+      video.playbackRate = rate;
+      aimed = video.currentTime;
       sought = time;
-      measuring = playing;
-      video.currentTime = now + (playing ? lead : 0);
+      settling = true;
+    }
+    if (jumped) tries = 0;
+    if (!playing) {
+      run(false);
+      if (jumped) jump(now, time);
       return;
     }
-    var speed = rate * (off > NEAR ? 0.95 : off < -NEAR ? 1.05 : 1);
-    if (Math.abs(video.playbackRate - speed) > 0.001) video.playbackRate = speed;
+    if (jumped && (off < -FAR || off > HOLD)) { run(true); return jump(now + lead, time); }
+    // Until it moves again, the TV only repeats where it was told to go.
+    if (settling) {
+      run(true);
+      if (time - sought < SETTLE_MS || (video.currentTime === aimed && time - sought < STUCK_MS)) return;
+      settling = false;
+      off = video.currentTime - now;
+    }
+    if (off > MOST || (off < -FAR && tries < TRIES)) {
+      tries++;
+      if (off < 0) lead = Math.min(MOST, lead - off + 0.5);
+      run(true);
+      return jump(now + lead, time);
+    }
+    run(off < (video.paused ? 0.05 : FAR));
   }
 
   return {

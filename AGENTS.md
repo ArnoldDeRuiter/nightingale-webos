@@ -101,9 +101,13 @@ install: build the ipk and use `appInstallService/dev/install` (see
   times, and so has everything in the app; only the video of a song keeps the original ones. `retime` in `js/singer.js`
   moves the notes. Tried on the real server (2026-12-28): 10 seconds for a new tempo, 17 with a new key on top.
 - Video lies on its own layer on webOS, so never fade it with `opacity`: `#veil` on top darkens it. One `<video>` only.
-- 0.9.0 (tempo, video, three and four singers) was only tested in Chrome (2026-12-28), video songs with a made-up one:
-  there are none in the library. To see on the TV: does a clip play behind the lyrics while Web Audio plays, is
-  `object-fit: cover` kept, and does a video song stay in step.
+- Video on the TV (webOS 26, 2026-12-28): H.264 up to 3840x2160 plays behind the lyrics at 60 frames a second while Web
+  Audio keeps time; 10-bit H.264 is refused (error 4). `object-fit` is ignored, so clips that are not about 16:9 are
+  skipped. Every seek and every change of `playbackRate` stops the picture for about a second, after which it goes on
+  from the keyframe before; until then `currentTime` repeats the asked value, and later it moves in steps of 0.2. That is
+  why `tick` in `js/film.js` jumps ahead and waits. In step within 0.2 seconds, some seconds after a jump.
+- 0.9.0 on the TV (2026-12-28): tempo, and four pretend phones through phone-mic. Not tried: a real video file as a song
+  (there are none in the library; a test clip stood in for one) and three or four real voices.
 - phone-mic gives the places 2 and 3 only to phones that send `colours: 4`: the Android app from before 0.9.0 has two
   colours and would crash there.
 - Phone microphone: `phone-mic/server.js` answers http and https on one port. The TV uses

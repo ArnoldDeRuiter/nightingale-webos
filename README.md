@@ -211,7 +211,7 @@ song stays that way until you change it back. To slow down only one line, use [P
 ## Video
 
 The backgrounds also have videos: nature, underwater, space, city and countryside. They come from
-[Pixabay](https://pixabay.com), through your Nightingale server, which keeps up to six of each and needs internet to
+[Pixabay](https://pixabay.com), through your Nightingale server, which keeps up to six of each (one, when it has no Pixabay key) and needs internet to
 fetch them. Nothing is stored on the TV. They are darkened, so the lyrics stay easy to read.
 
 For a song that is a video file, its own picture is the background, until you choose another one with Up. Its sound is
@@ -262,6 +262,12 @@ mouth. No button to hold. It needs Homebrew Channel with root, and was only trie
 It listens only while a song plays or the delay is measured, not in a pause. The sound stays on the TV and is not kept.
 If the app says so, move the remote to wake it. Listening uses more of its battery. A phone goes before the remote; with
 more singers, one can use the remote and the others a phone.
+
+### Lyrics timing
+
+The speakers of a TV are a little later than the app. The lyrics and notes wait 130 ms for them, which fits the TV's own
+speakers (webOS 26). With a soundbar or Bluetooth it can be more: press OK during a song, **Lyrics timing**, then **Lyrics
+later** or **Lyrics earlier**. The TV remembers it.
 
 ### Microphone delay
 

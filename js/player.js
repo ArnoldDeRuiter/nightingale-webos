@@ -30,6 +30,17 @@ var Player = (function () {
     return Math.max(0, Math.min(duration(), offset + (context.currentTime - startedAt) * pace()));
   }
 
+  // The speakers are later than the clock of the browser, so lyrics, notes and the song's own video wait for them.
+  // Measured on webOS 26 with the TV's own speakers: 43 ms in the browser and about 80 in the TV. Can be changed per TV.
+  var LATE = 0.13, MOST_LATE = 0.5, late = parseFloat(localStorage.getItem("picture-delay"));
+  if (!(late >= 0 && late <= MOST_LATE)) late = window.PalmServiceBridge ? LATE : 0;
+  function setLate(seconds) {
+    late = Math.max(0, Math.min(MOST_LATE, Math.round(seconds * 100) / 100));
+    localStorage.setItem("picture-delay", late);
+  }
+  // The place in the song that is heard now.
+  function heardNow() { return playing ? Math.max(Math.min(offset, position()), position() - late * pace()) : offset; }
+
   // ---- Sound
 
   function connect(buffer, output, at) {
@@ -121,13 +132,13 @@ var Player = (function () {
   function draw() {
     if (!song) return;
     frame = requestAnimationFrame(draw);
-    var now = position();
+    var now = heardNow(), clock = position();
     var index = 0;
     while (index < lines.length && lines[index].end + 0.25 < now) index++;
     if (loop) index = Math.max(loop.first, Math.min(loop.last, index));
     if (index !== shown) showLine(index);
     showCountdown(lines[index] && music ? lines[index].start - now : 0);
-    if (!finished) Singer.draw(now, playing, pace());
+    if (!finished) Singer.draw(now, playing, pace(), clock);
     Backdrop.draw();
     Film.tick(now * tempo(), playing, tempo() * pace());
     words.forEach(function (word) {
@@ -143,8 +154,8 @@ var Player = (function () {
       $("played").style.transform = "scaleX(" + (duration() ? now / duration() : 0) + ")";
       publishProgress();
     }
-    if (playing && loop) { if (now >= loop.to) start(loop.from); }
-    else if (playing && music && now >= duration() - 0.05) finish();
+    if (playing && loop) { if (clock >= loop.to) start(loop.from); }
+    else if (playing && music && clock >= duration() - 0.05) finish();
   }
 
   // ---- Phone remote
@@ -490,7 +501,7 @@ var Player = (function () {
   }
 
   return {
-    hooks: hooks, play: play, stop: stop, pause: pause, resume: resume, seek: seek, changeKey: changeKey, changeTempo: changeTempo, setGuide: setGuide,
+    hooks: hooks, late: function () { return late; }, setLate: setLate, play: play, stop: stop, pause: pause, resume: resume, seek: seek, changeKey: changeKey, changeTempo: changeTempo, setGuide: setGuide,
     publishStatus: publishStatus, publishOptions: publishOptions,
     toggle: function () { if (playing) pause(); else resume(); },
     skip: function (seconds) { seek(position() + seconds); },

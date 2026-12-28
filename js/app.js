@@ -5,7 +5,7 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://...", "phones": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 15, PARTY_SECONDS = 12, REPORT_SECONDS = 10, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 15, PARTY_SECONDS = 12, REPORT_SECONDS = 10, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, TYPE_MS = 180000, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
@@ -240,7 +240,11 @@
     $("singer").hidden = false;
     $("singer-name").value = "";
     $("singer-name").focus();
+    if (Player.finished()) asked.wait();
   }
+
+  // The TV's keyboard gives no key presses, only text.
+  $("singer-name").addEventListener("input", function () { if (Player.finished()) asked.wait(); });
 
   // The best of everybody who sang in the last hours.
   function evening() {
@@ -376,7 +380,7 @@
       });
     }
     var mine = asked = {};
-    asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, ASK_MS); };
+    asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, $("singer").hidden ? ASK_MS : TYPE_MS); };
     asked.save = function (name) {
       Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); result.name = ""; again(); });
     };
@@ -395,8 +399,10 @@
   $("singer").addEventListener("submit", function (event) {
     event.preventDefault();
     var name = $("singer-name").value.trim();
+    if (!name) return;                   // the OK that opened the field can end up here; Back closes it
     $("singer").hidden = true;
-    if (name) naming.done(name); else naming.cancel();
+    $("singer-name").blur();
+    naming.done(name);
   });
 
   // "Queued", { Analyzing: 40 } or { Failed: "why" }; nothing for a song nobody asked to prepare.
@@ -641,7 +647,7 @@
     refresh();
   }
 
-  Player.hooks.started = function () { closeSheet(); awake(); };
+  Player.hooks.started = function () { closeSheet(); awake(); ScreenSaver.register(); };
   Player.hooks.failed = toast;
   Player.hooks.hasNext = function () { return queue.length > 0; };
   Player.hooks.ended = function () {
@@ -1120,6 +1126,18 @@
   }
 
   // In steps of a tenth, as the server makes them. Nothing changes before the last button.
+  // How long the lyrics and notes wait for the sound of this TV.
+  function timingItem() {
+    var step = function (by) { return function () { Player.setLate(Player.late() + by); }; };
+    return { label: text("Lyrics timing"), run: function () {
+      openSheet([
+        { label: text("Lyrics earlier"), stay: true, run: step(-0.02) },
+        { label: text("Lyrics later"), stay: true, run: step(0.02) },
+        { label: function () { return "Continue with " + Math.round(Player.late() * 1000) + " ms"; }, run: Player.resume }
+      ]);
+    } };
+  }
+
   function tempoItem(song, done) {
     var name = function (tempo) { return tempo === 1 ? "normal" : Math.round(tempo * 100) + "%"; }, now = song.tempo || 1;
     var step = function (by) { return function () { now = Math.max(0.7, Math.min(1.3, Math.round(now * 10 + by) / 10)); }; };
@@ -1241,6 +1259,7 @@
     ];
     if (Player.canPractise()) items.splice(1, 0, { label: text("Practise this line"), run: function () { Player.practise(); toast("Practising: this does not count for the score"); } });
     items.push(singersItem(), keyItem(Player.song(), Player.changeKey), tempoItem(Player.song(), Player.changeTempo));
+    items.push(timingItem());
     if (queue.length) items.push({ label: text("Next song"), run: playNext });
     items.push({ label: text("Phone remote"), stay: true, run: toggleRemote });
     if (Phones.address()) items.push({ label: text("Sing with your phone"), stay: true, run: showPhoneMic });
@@ -1297,7 +1316,7 @@
     else if (checking) closeCheck();
     else if (!$("party").hidden && screen === "library") $("party").hidden = true;
     else if (sheet && screen === "library") closeSheet();
-    else if (!$("singer").hidden) { $("singer").hidden = true; naming.cancel(); }
+    else if (!$("singer").hidden) { $("singer").hidden = true; $("singer-name").blur(); naming.cancel(); }
     else if (screen === "library" && (finding() || filter)) { closeFind(); setFilter(""); setFocus(focus); }
     else if (Player.practising()) { closeSheet(); Player.endPractice(); }
     else if (screen === "player") leave();
@@ -1352,7 +1371,7 @@
   setInterval(refresh, 30000);
   setInterval(function () { if (Object.keys(preparing).length || unfinished.length) refresh(); }, 5000);
   setInterval(shift, SHIFT_MS);
-  document.addEventListener("mousemove", awake);
+  document.addEventListener("mousemove", function () { awake(); if (Player.finished() && sheet) asked.wait(); });
   awake();
 
   show("connect");

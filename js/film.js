@@ -6,7 +6,8 @@ var Film = (function () {
   var FAR = 0.25, HOLD = 3, MOST = 12, TRIES = 5, SETTLE_MS = 1500, STUCK_MS = 6000;   // keeping a song's video in step, in seconds and ms
   var WIDE = [1.6, 1.95];                // a TV shows bars next to a clip that is not about 16:9
   var SUBJECTS = ["nature", "underwater", "space", "city", "countryside"];
-  var kind = "", own = false, list = [], shown = false, timer = null, turn = 0;
+  var SPARE = "countryside";             // shown when the server has nothing usable of a subject
+  var kind = "", own = false, spare = false, list = [], shown = false, timer = null, turn = 0;
   var lead = 0, sought = 0, aimed = 0, settling = false, tries = 0, before = 0;
   var changed = function () {}, failed = function () {};
 
@@ -38,6 +39,7 @@ var Film = (function () {
     stop();
     kind = next;
     own = !subject;
+    spare = false;
     sought = before = tries = 0;
     lead = 1;
     settling = false;
@@ -47,14 +49,26 @@ var Film = (function () {
       Api.command("fetch_pixabay_videos", { flavor: subject }).then(function (paths) {
         if (mine !== turn) return;
         list = paths.concat(list.filter(function (path) { return paths.indexOf(path) < 0; }));
-        if (list.length) open(list[0]);
+        if (list.length) open(list[0]); else useSpare();
       }).catch(function () { if (mine === turn) failed(false); });
     }, WAIT_MS);
+  }
+
+  function useSpare() {
+    if (spare || kind === SPARE) return failed(false);
+    spare = true;
+    var mine = turn;
+    Api.command("fetch_pixabay_videos", { flavor: SPARE }).then(function (paths) {
+      if (mine !== turn || shown || list.length) return;
+      list = paths.slice();
+      if (list.length) open(list[0]); else failed(false);
+    }).catch(function () { if (mine === turn) failed(false); });
   }
 
   // A new clip arrived at the server, which may have thrown an old one away for it.
   Api.on("pixabay-video-downloaded", function (clip) {
     if (own || clip.flavor !== kind) return;
+    if (spare) { spare = false; list = []; }     // the real thing after all
     var first = !list.length;
     list = list.filter(function (path) { return path !== clip.evicted_path && path !== clip.path; }).concat(clip.path);
     video.loop = list.length < 2;
@@ -65,7 +79,7 @@ var Film = (function () {
     list.shift();
     if (!own && list.length) return open(list[0]);
     set(false);
-    failed(own);
+    if (own) failed(true); else useSpare();
   }
 
   video.addEventListener("loadeddata", function () {
@@ -137,6 +151,7 @@ var Film = (function () {
   return {
     SUBJECTS: SUBJECTS, play: play, stop: stop, tick: tick,
     shown: function () { return shown; },
+    spare: function () { return spare; },
     // onChange: the picture appeared or went away. onFail(own): there is nothing to show.
     listen: function (onChange, onFail) { changed = onChange; failed = onFail; }
   };

@@ -84,6 +84,12 @@ every change. Changes to `appinfo.json` only count after a real install.
 - Cover colours are read one at a time while nobody moves (`readColors`), and kept in `localStorage` as `cover-colors`:
   reading them under the highlight lost about 20 frames in the first round after a start. Now 0 to 2 (TV, three starts).
 - The request screen reloads its list every 10 seconds, but not during a search: that threw the answer away (until 0.11.0).
+- Keep every `PalmServiceBridge` with a subscription in a variable that code still uses. Otherwise the browser throws it away,
+  and the subscription with it: that is how the screen saver came during songs until 0.11.1. See who is registered:
+  `ls-monitor -s com.webos.service.tvpower`, key `requestScreenSaver_power2`.
+- `Player.heardNow` is what the speakers play, `position()` is the clock, 130 ms ahead on the TV (`pactl list sink-inputs`
+  shows the TV's part). Draw with the first, count microphones from the second.
+- The TV's keyboard takes the lower 440 pixels and gives `input` events, not key presses.
 - While somebody types (`typing()` in `js/app.js`), moving the pointer over songs changes nothing, or the TV's keyboard would
   close. A click or OK does. `keyboardStateChange` tells when the TV put its keyboard away by itself.
 - OLED: nothing may stay still for long. The screens shift every 30 seconds

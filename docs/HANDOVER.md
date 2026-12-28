@@ -159,6 +159,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 | Problem | Cause, and what to do |
 | --- | --- |
 | A test changed the key of a real song | Only `Api.command` was blocked. Block `window.fetch`, as `test/page.py` does |
+| Bars and lyrics came before the voice (first real song) | The notes were right, within 0.1 s after the voice in 10 songs. The TV's sound is later than the clock |
+| The name field after a song closed itself | An empty OK sent it, and a 30 second timer did not see the TV's keyboard |
 | Deezer's `artist:"name"` search gives nothing or junk | It stopped working. KaraokeDock asks for the artist, then for the top songs |
 | The highlight lost frames | Repainting something large at the same moment. Measure with `requestAnimationFrame` on the TV |
 | A song's video ran behind on the TV | Small speed corrections. See the video lines in `AGENTS.md` |
@@ -184,6 +186,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 - Real duets: who sings which line of the original. Large, because no source has it; put aside by Captain.
 - The first jump of a song's video takes up to 8 seconds to settle. Making videos with a keyframe every second on the server would
   shorten it.
+- Our server has one clip per subject and never gets more: our own Nightingale image has no Pixabay key (`PIXABAY_API_KEY`).
+  Its nature clip is portrait, so countryside is shown instead (`SPARE` in `js/film.js`).
 - Nightingale downloads portrait clips too, and they count towards its six. Only Nightingale can change that.
 - Notes of instruments during the words are still shown.
 

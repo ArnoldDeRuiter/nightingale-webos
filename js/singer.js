@@ -244,8 +244,9 @@ var Singer = (function () {
   }
 
   // speed: how fast the song goes, below 1 when practising slowly.
-  function draw(now, playing, speed) {
-    if (playing) judge(now, speed || 1);
+  // clock: the time of the sound card, a little ahead of now, which is what is heard. The microphones count from the clock.
+  function draw(now, playing, speed, clock) {
+    if (playing) judge(clock === undefined ? now : clock, speed || 1);
     var paint = $("lane").getContext("2d"), scale = WIDTH / (BEFORE + AFTER), x0 = BEFORE * scale;
     paint.clearRect(0, 0, WIDTH, HEIGHT);
     if (!notes.length) return;

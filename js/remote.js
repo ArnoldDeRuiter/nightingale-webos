@@ -4,6 +4,7 @@ var Remote = (function () {
   var STALE_MS = 400, START_MS = 10000;
   var enabled = localStorage.getItem("remote-mic") === "on";
   var wanted = false, state = "off", events = null, address = "", token = "", began = 0, turn = 0, timer = null;
+  var bridge = null;      // kept, or the browser throws it away before the answer
   var last = null, changed = function () {};
 
   function possible() { return !!window.PalmServiceBridge; }
@@ -21,7 +22,7 @@ var Remote = (function () {
     began = Date.now();
     set("starting");
     try {
-      var bridge = new PalmServiceBridge();
+      bridge = new PalmServiceBridge();
       bridge.onservicecallback = function (message) {
         var answer = {};
         try { answer = JSON.parse(message); } catch (e) {}

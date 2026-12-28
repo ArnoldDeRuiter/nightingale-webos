@@ -89,7 +89,8 @@ footer b { margin-right: 10px; color: #fff; }
 #player.many #score span { margin-left: 32px; }
 #player.many header { width: 1160px; }
 #player.many header h2, #player.many header p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#singer { position: absolute; left: 570px; top: 700px; border-radius: 14px; box-shadow: 0 0 0 40px #141226; }
+/* Above the TV's keyboard, which takes the lower 440 pixels. */
+#singer { position: absolute; left: 570px; top: 380px; z-index: 5; border-radius: 14px; box-shadow: 0 0 0 40px #141226; }
 #lane { position: absolute; left: 90px; top: 170px; }
 #lyrics { position: absolute; left: 90px; top: 440px; width: 1740px; height: 420px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 #status:not(:empty) ~ #lyrics { visibility: hidden; }

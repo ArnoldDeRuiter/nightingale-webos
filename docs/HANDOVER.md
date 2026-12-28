@@ -1,6 +1,6 @@
 # Handover: working on this app in a new session
 
-How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.9.1, 2026-12-28.
+How the work goes, what was decided and why, what went wrong before, and how to test on the TV. State: 0.10.0, 2026-12-28.
 
 Read first: `AGENTS.md` here (which file does what, and measured facts per part). This repo is public. Addresses, keys and
 server setup are in the private repos next to it:

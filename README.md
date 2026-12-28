@@ -4,6 +4,10 @@ Unofficial karaoke app for rooted LG webOS TVs, for your own
 [Nightingale](https://github.com/rzru/nightingale) server. Not affiliated with
 Nightingale. Use at your own risk.
 
+![The song list](docs/pictures/songs.jpg)
+
+![Four singers, with a video as background](docs/pictures/four-singers.jpg)
+
 - Songs as large covers, made for the arrow keys
 - Large lyrics that fill word by word, with a countdown before you start
 - The notes of the song, and with a microphone your own voice on top and a score
@@ -105,12 +109,14 @@ there.
 | On the TV | **Request a song** in the top row |
 | On a phone or computer | `http://192.168.1.10:64450/request`, under "Song not in the list? Ask for it" |
 
+![Everything you own of an artist](docs/pictures/request.jpg)
+
 1. Search for an artist, a title or both. For an artist or album you get everything you own of it, then the
    best known songs you do not have. For a title, the best matches come first. **Search titles first** looks at titles only.
    Up and down go through all of them, left and right 7 at a time.
 2. Songs marked **In your music** are in your music folder already. They are copied,
    not downloaded, and your own file stays as it is. For the others, Lidarr looks for
-   a download.
+   a download. **Ready to sing** means that Nightingale has the song already: OK goes to it.
 3. Nightingale prepares the song. The same page shows how far it is.
 4. The song appears in the song list and at the end of the queue.
 
@@ -125,9 +131,14 @@ are not put in the queue. At most 100 songs can wait.
 
 OK on a song, then **Remove**, and once more to be sure. This needs KaraokeDock too. The song leaves Nightingale and the
 queue; its karaoke copy moves to the folder `.removed` in Nightingale's songs folder and is deleted after 30 days, when
-another song is removed. Your own music folder is not touched, and scores stay. To get a song back, request it again.
+another song is removed. Your own music folder is not touched, and scores stay.
 
-There is no password: everybody who can open KaraokeDock on your network can remove songs.
+**More**, then **Removed songs** puts a song back, ready to sing at once. Songs removed with version 0.10.0 have to be
+prepared again.
+
+![Removed songs](docs/pictures/removed.jpg)
+
+There is no password: everybody who can open KaraokeDock on your network can remove songs and put them back.
 
 ### Setting up KaraokeDock
 

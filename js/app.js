@@ -300,9 +300,9 @@
   }
 
   function refresh() {
-    if (screen !== "library") return;
+    if (screen !== "library") return Promise.resolve();
     loadUnfinished();
-    Promise.all([Api.songs(), Api.command("load_analysis_queue"), Api.command("load_profiles")]).then(function (results) {
+    return Promise.all([Api.songs(), Api.command("load_analysis_queue"), Api.command("load_profiles")]).then(function (results) {
       preparing = results[1].entries;
       profiles = results[2];
       setSongs(results[0]);
@@ -450,6 +450,7 @@
           item.image.loading = "lazy";
           item.image.onerror = function () { card.removeChild(item.image); item.image = null; };
           item.image.src = coverOf(item.song);
+          item.colors = coverColors[coverOf(item.song)];
           card.appendChild(item.image);
         }
         if (!item.song.is_analyzed) {
@@ -503,19 +504,46 @@
   function runMenu() { [showFind, nextSort, showRequests, showMore][Array.prototype.indexOf.call($("menu").children, actions()[menu])](); }
 
   // Lights in the strongest colours of the cover, or in the colour of the tile without one.
+  function plainColors(song) {
+    return [0, 40, -50].map(function (turn) { return "hsl(" + (hue(song.artist) + turn + 360) % 360 + ", 42%, 38%)"; });
+  }
+
   function backdrop(item) {
+    movedAt = Date.now();
     if (!item.song) return Backdrop.setColors(["#8a6a1c", "#3a3260", "#5b4a86"]);
-    var base = hue(item.song.artist);
-    var plain = [0, 40, -50].map(function (turn) { return "hsl(" + (base + turn + 360) % 360 + ", 42%, 38%)"; });
+    var plain = plainColors(item.song);
     if (item.colors) return Backdrop.setColors(item.colors);
     Backdrop.setColors(plain);
-    if (!coverOf(item.song) || item.colors === null) return;
+    readColors(item, plain);
+  }
+
+  // Reading a cover costs frames, so it is done once per cover, before the highlight gets there, and remembered.
+  var coverColors = {}, movedAt = 0, READ_MS = 200, REST_MS = 1000;
+  try { coverColors = JSON.parse(localStorage.getItem("cover-colors")) || {}; } catch (e) {}
+
+  function readColors(item, plain) {
+    var cover = coverOf(item.song);
+    if (!cover || item.colors === null) return;
     item.colors = null;                  // asked for once
-    fetch(coverOf(item.song)).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (image) {
+    fetch(cover).then(function (r) { return r.blob(); }).then(function (blob) {
+      return createImageBitmap(blob, { resizeWidth: 32, resizeHeight: 32 });
+    }).then(function (image) {
       item.colors = strongest(image) || plain;
+      coverColors[cover] = item.colors;
       if (cards[focus] === item) Backdrop.setColors(item.colors);
     }).catch(function () { item.colors = plain; });
   }
+
+  // One cover at a time, and only while nobody moves through the list.
+  setInterval(function () {
+    if (screen !== "library" || document.hidden || Date.now() - movedAt < REST_MS) return;
+    var next = cards.filter(function (item) { return item.song && item.colors === undefined && coverOf(item.song); })[0];
+    if (next) return readColors(next, plainColors(next.song));
+    var kept = {};                       // only covers that are still in the list
+    songs.forEach(function (song) { if (coverColors[coverOf(song)]) kept[coverOf(song)] = coverColors[coverOf(song)]; });
+    var text = JSON.stringify(kept);
+    if (text !== localStorage.getItem("cover-colors")) localStorage.setItem("cover-colors", text);
+  }, READ_MS);
 
   function strongest(image) {
     var canvas = document.createElement("canvas"), size = 32, bins = [], i;
@@ -726,11 +754,66 @@
 
   var STATUS = { new: "Waiting", searching: "Looking for it", downloading: "Downloading", preparing: "Making the karaoke version", ready: "Ready to sing", failed: "Failed" };
   var FIELD = -2, TITLES = -1;            // what comes above the rows
+  // kind: "wishes" (asked for earlier), "found" (by a search) or "removed" (can be put back).
   var ROWS = 7;                           // as many as fit under the search field
-  var rows = [], first = 0, row = FIELD, found = false, asking = 0, titlesFirst = false;
+  var rows = [], first = 0, row = FIELD, kind = "wishes", asking = 0, titlesFirst = false;
+
+  function showRows(title, removed) {
+    show("request");
+    $("request-title").textContent = title;
+    $("search").hidden = $("titles").hidden = removed;
+    $("request-text").textContent = "";
+    setRows([], removed ? "removed" : "wishes");
+  }
+
+  // ---- Songs that were removed
+
+  function showRemoved() {
+    showRows("Removed songs", true);
+    loadRemoved();
+  }
+
+  function loadRemoved() {
+    var mine = ++asking;
+    Api.ask("/removed").then(function (list) {
+      if (mine !== asking || screen !== "request") return;
+      setRows(list, "removed");
+      if (list.length) setRow(Math.max(0, row));
+      $("request-text").textContent = list.length ? "OK puts a song back" : "Nothing was removed in the last 30 days";
+    }).catch(function () { if (mine === asking) $("request-text").textContent = "No answer from the request server, or it needs an update"; });
+  }
+
+  var restoring = false;
+  function restore(item) {
+    if (restoring) return;
+    restoring = true;
+    $("request-text").textContent = "Putting " + item.title + " back…";
+    Api.ask("/restore", { id: item.id }).then(function (result) {
+      toast(result.message + (result.ready ? "" : ". It has to be prepared again"));
+    }).catch(function (error) { toast(error.message); }).then(function () {
+      restoring = false;
+      if (screen === "request" && kind === "removed") loadRemoved(); else refresh();
+    });
+  }
+
+  // From the search to the song itself, when Nightingale has it already.
+  function showSong(hash) {
+    function open() {
+      var index = -1;
+      cards.forEach(function (item, i) { if (item.song && item.song.file_hash === hash) index = i; });
+      if (index < 0 || screen !== "library") return false;
+      setFocus(index);
+      songSheet();
+      return true;
+    }
+    document.activeElement.blur();
+    show("library");
+    setFilter("");
+    if (!open()) refresh().then(open);
+  }
 
   function showRequests() {
-    show("request");
+    showRows("Request a song", false);
     $("wanted").value = "";
     setRow(FIELD);
     loadWishes("");
@@ -738,6 +821,7 @@
 
   // still: the list changed, not the choice, so the keyboard stays as it is.
   function setRow(index, still) {
+    if (kind === "removed" && index < 0 && rows.length) index = 0;    // no search field there
     var from = first;
     row = index;
     if (row >= 0) first = Math.max(row - ROWS + 1, Math.min(row, first));
@@ -746,14 +830,14 @@
     $("place").textContent = rows.length > ROWS ? (row >= 0 ? row + 1 + " of " : "") + rows.length : "";
     $("titles").classList.toggle("focus", index === TITLES);
     if (still) return;
-    if (index === FIELD) $("wanted").focus(); else $("wanted").blur();
+    if (index === FIELD && kind !== "removed") $("wanted").focus(); else $("wanted").blur();
   }
 
-  function setRows(list, areFound) {
-    var stay = areFound === found ? Math.min(row, list.length - 1) : -1;
-    if (areFound !== found || stay < 0) first = 0;
+  function setRows(list, newKind) {
+    var stay = newKind === kind ? Math.min(row, list.length - 1) : -1;
+    if (newKind !== kind || stay < 0) first = 0;
     first = Math.max(0, Math.min(first, list.length - ROWS));
-    found = areFound;
+    kind = newKind;
     rows = list;
     drawRows();
     setRow(stay >= 0 ? stay : row >= 0 ? FIELD : row, true);
@@ -768,7 +852,8 @@
       element.className = "row";
       name.textContent = item.title;
       artist.textContent = item.artist + (item.album ? " · " + item.album : "");
-      state.textContent = found ? (item.file ? "In your music" : "") : /^\d+%$/.test(item.detail || "%") ? STATUS[item.status] + " " + (item.detail || "") : item.detail;
+      state.textContent = kind === "removed" ? "Kept for " + item.daysLeft + (item.daysLeft === 1 ? " day" : " days") :
+        kind === "found" ? (item.ready ? "Ready to sing" : item.hash ? "Not ready yet" : item.file ? "In your music" : "") : /^\d+%$/.test(item.detail || "%") ? STATUS[item.status] + " " + (item.detail || "") : item.detail;
       name.appendChild(artist);
       element.appendChild(name);
       element.appendChild(state);
@@ -782,8 +867,8 @@
   function loadWishes(message) {
     var mine = ++asking;
     return Api.ask("").then(function (state) {
-      if (mine !== asking || screen !== "request") return;
-      setRows(state.wishes, false);
+      if (mine !== asking || screen !== "request" || kind === "removed") return;
+      setRows(state.wishes, "wishes");
       if (!state.enabled) message = "Song requests are switched off on the server";
       else if (message === "") message = state.wishes.length ? "Requested earlier. OK on a song checks it now." : "Type a song and press OK";
       if (message !== undefined) $("request-text").textContent = message;
@@ -793,7 +878,7 @@
   function toggleTitles() {
     titlesFirst = !titlesFirst;
     $("titles").classList.toggle("on", titlesFirst);
-    if (found) searchSongs(true);
+    if (kind === "found") searchSongs(true);
   }
 
   function searchSongs(stay) {
@@ -802,15 +887,17 @@
     $("request-text").textContent = "Searching…";
     Api.ask("/search?q=" + encodeURIComponent(text) + (titlesFirst ? "&titles=1" : "")).then(function (list) {
       if (mine !== asking || screen !== "request") return;
-      setRows(list, true);
+      setRows(list, "found");
       $("request-text").textContent = list.length ? "OK on a song requests it" + (list.length > ROWS ? ". Left and right: " + ROWS + " songs at a time" : "") : "No songs found";
       if (list.length && !stay) setRow(0);
     }).catch(function (error) { if (mine === asking) $("request-text").textContent = error.message; });
   }
 
   function runRow() {
-    var item = rows[row], wasFound = found;
+    var item = rows[row], wasFound = kind === "found";
     if (!item) return;
+    if (kind === "removed") return restore(item);
+    if (wasFound && item.hash) return showSong(item.hash);
     asking++;
     $("request-text").textContent = "…";
     var call = wasFound ? Api.ask("", { artist: item.artist, title: item.title, file: item.file, requestedBy: "TV" }) : Api.ask("/" + item.id + "/check", {});
@@ -842,7 +929,7 @@
   $("titles").addEventListener("click", function () { setRow(TITLES); toggleTitles(); });
   $("wanted").addEventListener("focus", function () { if (row !== FIELD) setRow(FIELD); });
   $("search").addEventListener("submit", function (event) { event.preventDefault(); $("wanted").blur(); searchSongs(); });
-  setInterval(function () { if (screen === "request" && !found) loadWishes(); }, 10000);
+  setInterval(function () { if (screen === "request" && kind === "wishes") loadWishes(); }, 10000);
 
   // ---- Phone remote
 
@@ -924,7 +1011,7 @@
       { label: text("Phone remote"), run: toggleRemote },
       { label: text("Sing with your phone"), run: showPhoneMic },
       { label: text("Microphone delay"), run: showCheck }
-    ].concat(remoteItems(), [
+    ].concat(remoteItems(), Api.canRequest() ? [{ label: text("Removed songs"), run: showRemoved }] : [], [
       { label: text("Top singers"), run: function () { if (!showParty()) toast("Nobody has a score this evening yet"); } },
       { label: text("Server"), run: showSetup }
     ]));
@@ -1124,7 +1211,7 @@
   function removeSong(song) {
     toast("Removing " + song.title + "…");
     Api.ask("/remove", { hash: song.file_hash }).then(function (result) {
-      toast(result.message);
+      toast(result.message + ". More has Removed songs, to put it back");
       return refresh();
     }).catch(function (error) { toast(error.message); });
   }

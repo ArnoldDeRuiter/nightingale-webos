@@ -14,7 +14,7 @@ OK, LEFT, UP, RIGHT, DOWN, BACK, PLAY, PAUSE = 13, 37, 38, 39, 40, 461, 415, 19
 BLOCK = """(function () { var real = window.fetch; window.__blocked = []; window.__mock = {};
   window.fetch = function (url, options) {
     var name = String(url).split('/').pop();
-    if (options && options.method === 'POST' && /^(shift_|add_|create_|remove_|set_|enqueue|delete_|fetch_pixabay|ensure_|wishes)/.test(name) && !(%s)) {
+    if (options && options.method === 'POST' && /^(shift_|add_|create_|remove_|set_|enqueue|delete_|fetch_pixabay|ensure_|wishes|restore)/.test(name) && !(%s)) {
       __blocked.push(name);
       return Promise.resolve(new Response(JSON.stringify(__mock[name] === undefined ? [] : __mock[name]), { headers: { 'Content-Type': 'application/json' } }));
     }

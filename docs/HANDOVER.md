@@ -51,6 +51,8 @@ server setup are in the private repos next to it:
 | A video waits for the sound, never the other way | The TV restarts a video after every jump or change of speed |
 | Requests may add music, never replace files | Captain's own music comes first |
 | Removing a song keeps its file for 30 days | One wrong press on a remote must not lose anything |
+| What Nightingale made of a removed song stays as long as its file | It goes by the content of the file, so a song that is put back is ready at once |
+| Pictures in the README never show real lyrics | The repo is public. `test/pictures.py` puts other words there |
 | Long lists draw only the 7 rows that fit | Fast with any number of songs, and nothing to animate |
 
 ## Working on it
@@ -81,6 +83,8 @@ NIGHTINGALE=http://192.168.1.10:64448 ~/.venvs/cdp/bin/python test/example.py
 - Real microphones: `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` gives Chrome two, and
   `--use-file-for-fake-audio-capture=<wav>` plays a file.
 - Leave a song in a test with `Player.stop()`, and never let one end: that can save a score.
+
+Pictures of the README: `test/pictures.py` makes them again; look at them before a commit.
 
 ### Testing on the TV
 
@@ -175,6 +179,8 @@ cannot handle must be guarded in `phone-mic/server.js`, as with `colours`: peopl
 
 ## Ideas
 
+- A PIN for removing songs: now everybody on the network can.
+- Asking for a whole album or several songs at once from the search.
 - Real duets: who sings which line of the original. Large, because no source has it; put aside by Captain.
 - The first jump of a song's video takes up to 8 seconds to settle. Making videos with a keyframe every second on the server would
   shorten it.

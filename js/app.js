@@ -5,7 +5,7 @@
   var CONFIG_FILE = "/var/lib/webosbrew/nightingale.json";   // optional: {"server": "http://...", "requests": "http://...", "phones": "http://..."}
   var CONFIG_MS = 3000;   // Homebrew Channel's service may still have to start
   var TIMEOUT_MS = 8000;
-  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 15, PARTY_SECONDS = 12, REPORT_SECONDS = 10, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 30000, TYPE_MS = 180000, IDLE_MS = 60000, SHIFT_MS = 30000;
+  var COLUMNS = 5, STEP = 354, NEXT_SECONDS = 60, PARTY_SECONDS = 30, REPORT_SECONDS = 20, EVENING_MS = 10 * 3600 * 1000, ASK_MS = 180000, IDLE_MS = 60000, SHIFT_MS = 30000;
 
   var screen = "", server = null, attempt = 0;
   var songs = [], preparing = {}, queue = [], cards = [], focus = 0, signature = "";
@@ -41,7 +41,8 @@
     document.body.classList.remove("idle");
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function check() {
-      if (Player.playing()) idleTimer = setTimeout(check, IDLE_MS); else idle();
+      // Not on the score either: people talk and laugh after a song.
+      if (Player.playing() || Player.finished()) idleTimer = setTimeout(check, IDLE_MS); else idle();
     }, IDLE_MS);
     return was;
   }
@@ -400,7 +401,7 @@
       });
     }
     var mine = asked = {};
-    asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, $("singer").hidden ? ASK_MS : TYPE_MS); };
+    asked.wait = function () { clearInterval(nextTimer); nextTimer = setTimeout(next, ASK_MS); };
     asked.save = function (name) {
       Api.command("create_profile", { name: name }).then(function () { save(name); }).catch(function (error) { toast(error.message); result.name = ""; again(); });
     };
@@ -661,6 +662,7 @@
   function leave() {
     clearInterval(nextTimer);
     Player.stop();
+    awake();
     show("library");
     render();
     setFocus(focus);

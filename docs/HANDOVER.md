@@ -49,6 +49,7 @@ server setup are in the private repos next to it:
 | Lines are divided by us when taking turns | The lyrics do not say who sings what |
 | Video streams from the server | Nothing is stored on the TV. Our server has one long film for each of the five subjects |
 | Lyrics and notes are drawn 130 ms late, microphones are counted without that | The TV's sound comes later than the clock. 130 ms is partly an estimate, so the pause menu can change it |
+| After a song: 3 minutes to say who sang, a minute before the next song, and no dark screen meanwhile | People talk and laugh first. It was 30 and 15 seconds, and dark within a minute |
 | The screen saver stays away until two minutes after a song | Nobody touches the remote during a song, so it would cover the score at once |
 | Requests go through KaraokeDock, not straight to Lidarr | Lidarr only knows whole albums. KaraokeDock finds one song, copies it to Nightingale, times the lyrics and queues it |
 | A video waits for the sound, never the other way | The TV restarts a video after every jump or change of speed |

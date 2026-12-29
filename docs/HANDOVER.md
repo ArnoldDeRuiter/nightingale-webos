@@ -142,9 +142,9 @@ print(tv.errors)
 ### Releasing and installing
 
 ```sh
-gh release create 0.9.2 --title 0.9.2 --target master --notes-file notes.md   # after pushing; builds ipk, apk and repo.json
-gh release view 0.9.2 --json assets -q '.assets[].name'                       # wait for all three
-gh workflow run update.yml --repo ArnoldDeRuiter/webos-apps                   # the list of all our apps, by hand
+ghm release create 0.9.2 --title 0.9.2 --target master --notes-file notes.md   # after pushing; builds ipk, apk and repo.json
+ghm release view 0.9.2 --json assets -q '.assets[].name'                       # wait for all three
+ghm workflow run update.yml --repo ArnoldDeRuiter/webos-apps                   # the list of all our apps, by hand
 ```
 
 Do not change the version in `appinfo.json`: the tag decides. Compare the ipk with the checksum in `repo.json`, then:
